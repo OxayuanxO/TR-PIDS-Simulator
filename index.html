@@ -353,7 +353,7 @@ body.idle,body.idle *{cursor:none!important}
       <h2>中英文頁</h2>
       <label><span>中文頁</span><input type="number" min="0" max="600" step="1" data-k="zhSec"><span class="unit">秒</span></label>
       <label><span>英文頁</span><input type="number" min="0" max="600" step="1" data-k="enSec"><span class="unit">秒</span></label>
-      <p class="note">英文頁設 0＝只顯示中文，中文頁設 0＝只顯示英文。跑馬燈不跟著換頁。</p>
+      <p class="note">英文頁設 0＝只顯示中文，中文頁設 0＝只顯示英文。跑馬燈不跟著換頁。大型多列看板的停靠站欄捲完一輪才會換頁。</p>
     </section>
   </div>
 
@@ -1004,7 +1004,7 @@ function rowHTML(m,cfg,L0,lang,blkCol){ // blkCol：看板上有任何一列有�
   h+=cell('c',L.st.cx,L.st.w,statusHTML(m.st,lang,L.st.fsZh,L.st.fsEn,L.st.fsEn2,cfg));
   if(isM){
     const list=m.term?(zh?'終點站':'Terminal'):m.after.slice(0,12).map(n=>zh?n:stEn(n)).join(zh?'、':', ')||'-';
-    h+=`<div class="c al stops" style="left:${L.stops.x}px;width:${L.stops.w}px;overflow:hidden">${span(esc(list),L.stops.fs,'t-rmk','font-weight:500')}</div>`;
+    h+=`<div class="c al stops" data-k="${esc(m.no)}" style="left:${L.stops.x}px;width:${L.stops.w}px;overflow:hidden">${span(esc(list),L.stops.fs,'t-rmk','font-weight:500')}</div>`;
   }else{
     const r=remarkOf(m,cfg,lang);
     h+=cell('l',L.rmk.x,L.rmk.w,span(esc(r),zh?L.rmk.fsZh:L.rmk.fsEn,r==='-'?'t-rmk t-dash':'t-rmk'));
@@ -1025,11 +1025,23 @@ function fitCells(root){
     if(ov>0&&t.width>2*ov){const cur=/scaleX\(([\d.]+)\)/.exec(ty.style.transform),s0=cur?+cur[1]:1;
       ty.style.transform=`scaleX(${(s0*(t.width-2*ov)/t.width).toFixed(4)})`}
   }
+  // 多列看板的停靠站欄：同一班車、同一種語言的捲動進度跨重繪保留（列車往上移一列也接著捲，不從頭來）
+  const now=Date.now(),seen=new Set();
   for(const c of $$('.stops',root)){
     const sp=c.firstElementChild;if(!sp)continue;const over=sp.offsetWidth-c.clientWidth;
-    if(over>2){sp.style.setProperty('--dx',(-over)+'px');sp.style.setProperty('--dur',(5+over/45).toFixed(1)+'s')}else sp.style.animation='none';
+    // 開頭停 2.5 秒讓旅客找到這一列、開始讀；每一列都用同樣的速度捲（70 px／秒，中文約每秒 1.7 字）；捲到底停 2 秒
+    if(over>2){const key=LANG+'|'+(c.dataset.k||'')+'|'+sp.textContent,h0=2500,h1=2000,run=over/70*1000,dur=h0+run+h1;seen.add(key);
+      let st=STOPS.get(key);if(!st)STOPS.set(key,st={t0:now,dur});st.dur=dur;
+      if(sp.animate){sp.style.animation='none';
+        const a=sp.animate([{transform:'translateX(0)',offset:0},{transform:'translateX(0)',offset:h0/dur},
+          {transform:`translateX(${-over}px)`,offset:(h0+run)/dur},{transform:`translateX(${-over}px)`,offset:1}],{duration:dur,iterations:Infinity});
+        a.currentTime=now-st.t0}
+      else{sp.style.setProperty('--dx',(-over)+'px');sp.style.setProperty('--dur',(dur/1000).toFixed(2)+'s');sp.style.animationDelay=(-(now-st.t0)/1000).toFixed(2)+'s'}}
+    else sp.style.animation='none';
   }
+  for(const k of [...STOPS.keys()])if(!seen.has(k))STOPS.delete(k);
 }
+const STOPS=new Map(); // 停靠站欄：key（語言|車次|內容）→ {t0 開始捲的時間, dur 捲一輪（開頭停、捲到底、結尾停）的毫秒數}
 function render(force){
   const now=nowMs(),cfg=C(),L=curL(),model=boardModel(now);
   const sig=LANG+'|'+JSON.stringify(model)+'|'+cfg.platform+cfg.dotColor;
@@ -1173,18 +1185,24 @@ function tickerFrame(ts){
 }
 
 /* ---------- 中英切換 ---------- */
-let cycleStart=Date.now();
+// 每一頁至少顯示設定的秒數。多列看板的停靠站欄如果還有哪一班沒捲完一輪（開頭停、捲到底、結尾停），
+// 這一頁就等它捲完再換，旅客才看得到完整的停靠站，不會捲到一半就跳成另一種語言；最多多等 60 秒
+let pageStart=Date.now();
+const STOPS_WAIT_MAX=60e3;
+function stopsBusy(now){if(C().mode!=='multi')return false;for(const st of STOPS.values())if(now<st.t0+st.dur)return true;return false}
 function langAt(){
   if(LOCK.lang==='zh'||LOCK.lang==='en')return LOCK.lang;
   if(LOCK.freeze&&src()==='scenario'&&SC().lang)return SC().lang; // 凍結截圖：停在照片當下那一頁
-  const z=Math.max(0,+S.zhSec||0),e=Math.max(0,+S.enSec||0);
+  const z=Math.max(0,+S.zhSec||0)*1000,e=Math.max(0,+S.enSec||0)*1000;
   if(e===0)return'zh';if(z===0)return'en';
-  const t=((Date.now()-cycleStart)/1000)%(z+e);return t<z?'zh':'en';
+  const now=Date.now(),cur=LANG==='en'?'en':'zh',min=cur==='zh'?z:e,el=now-pageStart;
+  if(el<min||(el<min+STOPS_WAIT_MAX&&stopsBusy(now)))return cur;
+  pageStart=now;return cur==='zh'?'en':'zh';
 }
 function alignCycle(){ // 情境模式：從照片拍到的那一頁開始輪播
-  if(src()==='scenario'&&SC().lang){const z=Math.max(0,+S.zhSec||0);cycleStart=SC().lang==='en'?Date.now()-z*1000:Date.now()}}
+  if(src()==='scenario'&&SC().lang){pageStart=Date.now();LANG=SC().lang}}
 function forceLang(l){ // L 鍵：立即切換，並讓新語言從頭計時
-  const z=Math.max(0,+S.zhSec||0);cycleStart=l==='en'?Date.now()-z*1000:Date.now();setLang(l)}
+  pageStart=Date.now();setLang(l)}
 function setLang(l){if(l!==LANG){LANG=l;render(true)}}  // 中英文頁直接切換，沒有過場
 
 /* =====================================================================
