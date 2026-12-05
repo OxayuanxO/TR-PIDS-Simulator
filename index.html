@@ -27,6 +27,7 @@
   --st-yellow:#FFD94A;
   --st-red:#FF2F40;
   --dir-n:#2D7DFF; --dir-s:#18B058;
+  --dot-white:#F4F7FB; --dot-yellow:#FFD94A; --dot-green:#3BD16F; --dot-red:#FF2F40;
   --ff:"Noto Sans","Noto Sans TC",sans-serif;
 }
 *{box-sizing:border-box}
@@ -73,16 +74,25 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .uline{border-bottom:6px solid transparent;padding-bottom:2px}
 .pbox{position:absolute;background:#F3F5F8;color:#1B2430;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:-2px;line-height:1}
 .clip{position:absolute;top:0;bottom:0;overflow:hidden}
-.track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;font-weight:500;will-change:transform;line-height:1}
+.track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;font-weight:700;will-change:transform;line-height:1}
 .clock{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;color:#EEF2F7}
 .clock svg{display:block}
+/* 進站圓點：列車接近、停靠時，列首上下兩點交替閃爍 */
+.adots{position:absolute;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;align-items:center}
+.adots i{display:block;border-radius:50%;background:var(--dot);animation:dotA 1s steps(1,end) infinite}
+.adots i+i{animation-name:dotB}
+@keyframes dotA{0%{opacity:1}50%{opacity:0}100%{opacity:0}}
+@keyframes dotB{0%{opacity:0}50%{opacity:1}100%{opacity:1}}
+.track>span{white-space:pre}
+.tk-alert{color:var(--tk-alert,#FFD94A)}
+.track .gap{display:inline-block}
 @keyframes blink{0%,54%{opacity:1}55%,100%{opacity:.12}}
 .blink{animation:blink 1s steps(1,end) infinite}
 @keyframes stopsScroll{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(var(--dx))}}
 .stops>span{animation:stopsScroll var(--dur) linear infinite}
 
 /* ============================ 設定面板 ============================ */
-#panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:rgba(18,20,24,.97);color:#e8ebf0;
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:#121418;color:#e8ebf0;
   font:14px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;
   overflow:auto;z-index:20;display:none;box-shadow:-8px 0 30px rgba(0,0,0,.6);-webkit-user-select:text;user-select:text;padding-bottom:40px}
 #panel.open{display:block}
@@ -103,8 +113,11 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #panel .stat{font-size:12px;color:#9ad19a;word-break:break-all}
 #panel .stat.err{color:#ff8b8b}
 #panel .hide{display:none!important}
+#panel .sub{font-size:12px;color:#9aa4b4;margin:10px 0 4px}
+@media (max-width:520px){#panel{font-size:15px}#panel label>span{flex-basis:112px}}
+body.idle,body.idle *{cursor:none!important}
 #hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(30,34,40,.85);color:#dfe6ef;
-  font:13px system-ui,"Noto Sans TC",sans-serif;padding:6px 12px;border-radius:14px;z-index:10;transition:opacity 1s;pointer-events:none}
+  font:13px system-ui,"Noto Sans TC",sans-serif;padding:6px 12px;border-radius:14px;z-index:10;transition:opacity 1s;pointer-events:none;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -136,14 +149,22 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     <label><span>中文頁秒數</span><input type="number" min="0" max="120" step="1" data-k="zhSec"></label>
     <label><span>英文頁秒數</span><input type="number" min="0" max="120" step="1" data-k="enSec"></label>
     <label><span>過場</span><select data-k="fx"><option value="cut">瞬間切換</option><option value="fade">淡出淡入</option></select></label>
-    <p class="note">英文頁設 0 秒＝只顯示中文；中文頁設 0 秒＝只顯示英文。跑馬燈固定中文。</p>
+    <p class="note">英文頁設 0 秒＝只顯示中文；中文頁設 0 秒＝只顯示英文。跑馬燈不跟著換頁，中英文訊息在跑馬燈裡輪流出現。</p>
   </section>
 
   <section>
     <h2>跑馬燈</h2>
-    <textarea data-k="ticker" spellcheck="false"></textarea>
-    <p class="note">一行一則，依序由右往左捲動。可用 {date}＝今天民國日期（例：115年12月5日（六））。</p>
+    <label><span>捲動方式</span><select data-k="tickMode">
+      <option value="hold">開頭停留後捲動（依照片推論）</option><option value="flow">連續捲動</option></select></label>
     <label><span>速度（px/秒）</span><input type="number" min="20" max="600" step="10" data-k="tickSpeed"></label>
+    <label><span>首列停靠站</span><input type="checkbox" data-k="tkStops"><span class="note" style="flex:1">第一列列車的沿途停靠站</span></label>
+    <label><span>異常／通阻訊息</span><input type="checkbox" data-k="tkAlerts"><span class="note" style="flex:1">模擬器異常或 TDX 營運通阻</span></label>
+    <label><span>異常訊息顏色</span><select data-k="alertColor"><option value="yellow">黃色</option><option value="white">白色</option></select></label>
+    <label><span>英文訊息</span><input type="checkbox" data-k="tkEn"><span class="note" style="flex:1">每則中文之後接英文</span></label>
+    <p class="sub">中文訊息（一行一則；{date}＝民國日期，例：115年12月5日（六））</p>
+    <textarea data-k="ticker" spellcheck="false"></textarea>
+    <p class="sub">英文訊息（一行一則，接在同一行數的中文訊息後面；{date}＝英文日期）</p>
+    <textarea data-k="tickerEn" spellcheck="false"></textarea>
   </section>
 
   <section>
@@ -152,8 +173,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
       <option value="off">關閉（照片未見）</option><option value="bar">列左側色條</option><option value="underline">目的地底線</option></select></label>
     <label><span>對號列車色塊</span><select data-k="purple">
       <option value="photo">藍紫（依照片 2 校色）</option><option value="official">紫（依官方「紫色」說法）</option></select></label>
-    <label><span>即將進站提示</span><input type="checkbox" data-k="arriving"><span class="note" style="flex:1">推測功能，照片未見</span></label>
-    <label><span>提示閃爍</span><input type="checkbox" data-k="blink"></label>
+    <label><span>進站圓點</span><input type="checkbox" data-k="aDots"><span class="note" style="flex:1">列車接近、停靠時，列首上下兩點交替閃爍</span></label>
+    <label><span>圓點顏色</span><select data-k="dotColor"><option value="white">白</option><option value="yellow">黃</option><option value="green">綠</option><option value="red">紅</option></select></label>
     <label><span>字型</span><select data-k="font">
       <option value="web">Noto Sans TC／Noto Sans（網頁字型）</option>
       <option value="sys">微軟正黑體／Segoe UI（裝置有安裝時）</option></select></label>
@@ -174,7 +195,6 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
     <div id="grpTdx">
       <label><span>Worker 網址</span><input type="text" data-k="proxy" placeholder="https://tr-pids-proxy.xxx.workers.dev"></label>
       <label><span>月台未知的班次</span><select data-k="tdxUnknownPlat"><option value="show">照樣顯示</option><option value="hide">隱藏</option></select></label>
-      <label><span>營運通阻→跑馬燈</span><input type="checkbox" data-k="tdxAlerts"></label>
       <div class="btns"><button id="btnTdx">立即更新</button></div>
       <p class="stat" id="tdxStat">尚未連線</p>
       <p class="note">金鑰只放在 Cloudflare Worker 環境變數，前端不保存任何金鑰。TDX 無「開車未定」欄位，此狀態僅模擬器提供。</p>
@@ -193,6 +213,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
       <button data-act="uncertain">首列→開車未定</button>
       <button data-act="cancel">首列→停駛</button>
       <button data-act="delay5">首列誤點 +5 分</button>
+      <button data-act="approach">首列進站（看圓點）</button>
       <button data-act="disrupt">全線中斷（照片1情境）</button>
       <button data-act="clear">清除異常</button>
     </div>
@@ -432,7 +453,7 @@ function simEntries(stName,now){
       const s=tr.stops[i],term=s.dep==null,sched=mid+(term?s.arr:s.dep)*60e3;
       if(sched<now-8*3600e3||sched>now+14*3600e3)continue;
       const id=dk+'/'+tr.no;
-      out.push({id,no:tr.no,type:tr.type,dir:tr.dir,dest:tr.to,sched,term,plat:platFor(stName,tr),cars:tr.cars,
+      out.push({id,no:tr.no,type:tr.type,dir:tr.dir,dest:tr.to,sched,arr:s.arr!=null?mid+s.arr*60e3:null,term,plat:platFor(stName,tr),cars:tr.cars,
         line:tr.line,branch:tr.branch,after:tr.stops.slice(i+1).map(x=>x.st),base:baseStatus(id)});
     }
   }
@@ -468,7 +489,8 @@ const SCEN_TICKER=[
 function scenEntries(sc){
   const day=tpeMidnight(parseTpe(sc.time));
   return sc.trains.map(t=>{const [h,m]=t.t.split(':').map(Number),id='sc/'+t.no;
-    return{id,no:t.no,type:t.type,dir:t.dir,dest:t.dest,sched:day+(h*60+m)*60e3,term:!!t.term,plat:t.plat,cars:TYPES[t.type].cars,
+    const sched=day+(h*60+m)*60e3;
+    return{id,no:t.no,type:t.type,dir:t.dir,dest:t.dest,sched,arr:sched-60e3,term:!!t.term,plat:t.plat,cars:TYPES[t.type].cars,
       line:'',after:[],base:t.st||{k:'ok'},rmk:t.rmk}});
 }
 
@@ -482,10 +504,17 @@ const DEF_TICKER=[
   '勿輕信不合理獲利、零風險之投資騙局，鐵路警察局關心您，如有疑問請撥打165反詐騙諮詢專線。',
   '鐵道文化市集將於{date}於車站前廣場登場，免費參加，邀請您一同共襄盛舉。',
 ].join('\n');
+const DEF_TICKER_EN=[
+  'Welcome to Taiwan Railway. Please stand behind the yellow line while waiting, and mind the gap when boarding and alighting.',
+  'Ride our tourist trains through the East Rift Valley and the South-Link Line, and enjoy local cuisine and desserts along the way.',
+  'Beware of investment scams promising high returns with no risk. If in doubt, call the 165 Anti-Fraud Hotline.',
+  'The Railway Culture Market will be held at the station front plaza on {date}. Admission is free. Everyone is welcome.',
+].join('\n');
 const DEF={station:'臺南',mode:'platform',platform:'1B',lobbyFilter:'all',lobbyPlat:'2A',sort:'photo',
   zhSec:8,enSec:8,fx:'cut',ticker:DEF_TICKER,tickSpeed:150,
-  dirColor:'off',purple:'photo',arriving:false,blink:true,font:'web',bezel:true,
-  src:'sim',scenario:'photo4',proxy:'',tdxUnknownPlat:'show',tdxAlerts:true,
+  dirColor:'off',purple:'photo',aDots:true,dotColor:'white',font:'web',bezel:true,
+  tickMode:'hold',tkStops:true,tkAlerts:true,alertColor:'yellow',tkEn:true,tickerEn:DEF_TICKER_EN,
+  src:'sim',scenario:'photo4',proxy:'',tdxUnknownPlat:'show',
   pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
   clockMode:'real',clockStart:'2026-12-05T10:19',clockSpeed:1};
 function loadLS(){try{return JSON.parse(localStorage.getItem(LS_KEY))||{}}catch(e){return{}}}
@@ -528,7 +557,7 @@ const L2={W:1920,H:540,rows:[[98,147],[245,147]],tick:[392,148],hdrH:98,
   type:{cx:1072,w:366,fsZh:80,fsEn1:40,fsEn2:35,fsPlain:60},
   st:{cx:1450,w:312,fsZh:74,fsEn:54,fsEn2:46},
   rmk:{x:1636,w:262,fsZh:60,fsEn:50},
-  clip:[0,1662],clock:{x:1684,w:208,h:58},tickFs:62,hdrFsZh:64,hdrFsEn:50};
+  clip:[0,1662],clock:{x:1684,w:208,h:58},tickFs:62,hdrFsZh:64,hdrFsEn:50,dots:{cx:40,r:12,gap:20}};
 const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{multi:0},
   time:{x:{multi:56},fs:78},
   dest:{x:{multi:262},xr:500,fsZh:60,fsEn:46},
@@ -539,14 +568,14 @@ const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{m
   plat:{cx:1232,w:120,fs:60},
   st:{cx:1420,w:250,fsZh:58,fsEn:44,fsEn2:38},
   stops:{x:1572,w:330,fs:42},
-  clip:[0,1662],clock:{x:1690,w:202,h:52},tickFs:56,hdrFsZh:46,hdrFsEn:40};
+  clip:[0,1662],clock:{x:1690,w:202,h:52},tickFs:56,hdrFsZh:46,hdrFsEn:40,dots:{cx:28,r:9,gap:14}};
 // 月台型（照片 1、4）：班車列較高、跑馬燈列較矮（約為班車列的 0.7 倍），月台方塊與標題列等高
 const L2P=Object.assign({},L2,{rows:[[95,164],[259,164]],tick:[423,117],hdrH:95,bandTop:{platform:0},
   box:{x:18,y:6,w:100,h:83,fs:58},time:{x:{platform:70},fs:104},
   dest:{x:{platform:336},xr:614,fsZh:78,fsEn:60},no:{xr:884,w:250,fs:88},
   type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68},
   st:{cx:1450,w:312,fsZh:76,fsEn:56,fsEn2:48},rmk:{x:1636,w:262,fsZh:62,fsEn:52},
-  clock:{x:1684,w:208,h:54},tickFs:60});
+  clock:{x:1684,w:208,h:54},tickFs:60,dots:{cx:36,r:13,gap:22}});
 const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
 
 /* =====================================================================
@@ -554,6 +583,7 @@ const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
    ===================================================================== */
 const OVR={};          // 手動覆寫：id → status
 let DISRUPT=null;      // 全線中斷：{from,to}
+let FORCE_APPROACH=null; // 示範用：{id,until}（真實時間）
 function liveStatus(e,now,cfg){
   let b=OVR[e.id]||e.base;
   if(DISRUPT&&e.sched>=DISRUPT.from&&e.sched<=DISRUPT.to)b=(hash32(e.id)%3===0)?{k:'cancel'}:{k:'uncertain',res:1e9};
@@ -572,14 +602,14 @@ function visible(e,ls,now,cfg){
   if(ls.k==='uncertain')return true;
   return now<ls.eff+cfg.removeSec*1000;
 }
-let TDX={tt:null,ttKey:'',live:{},alerts:[],err:null,at:0,busy:false};
+let TDX={tt:null,ttKey:'',live:{},pos:{},stops:{},stopsBusy:{},alerts:[],err:null,at:0,busy:false};
 function sourceEntries(now,cfg){
   if(S.src==='scenario')return scenEntries(SC());
   if(S.src==='tdx'&&TDX.tt)return tdxEntries(now);
   return simEntries(cfg.station,now);
 }
-function boardModel(now){
-  const cfg=C(),L=curL(),n=cfg.mode==='multi'?LM.n:2;
+// 依版型篩選並排序後的全部班次（看板只取前幾列；跑馬燈的異常訊息會用到全部）
+function liveList(now,cfg){
   let ents=sourceEntries(now,cfg);
   if(cfg.mode==='platform')ents=ents.filter(e=>e.plat===cfg.platform||(e.plat==null&&cfg.tdxUnknownPlat==='show'));
   else if(cfg.mode==='lobby'){
@@ -595,11 +625,23 @@ function boardModel(now){
   else if(cfg.sort==='abnLast'){const d=live.filter(definite).sort((a,b)=>a.ls.eff-b.ls.eff||bySched(a,b));live=d.concat(live.filter(x=>!definite(x)).sort(bySched))}
   else{const d=live.filter(definite).sort((a,b)=>a.ls.eff-b.ls.eff||bySched(a,b));
     if(d.length){const f=d[0];live=[f].concat(live.filter(x=>x!==f).sort(bySched))}else live.sort(bySched)}
-  return live.slice(0,n).map(e=>{
-    const arriving=cfg.arriving&&definite(e)&&now>=e.ls.eff-2*60e3&&now<e.ls.eff;
-    return{id:e.id,no:e.no,type:e.type,dir:e.dir,dest:e.dest,destEn:e.destEn,time:hhmm(e.sched),plat:e.plat,cars:e.cars,line:e.line,
-      branch:e.branch,term:e.term,after:e.after,st:arriving?{k:'arr'}:{k:e.ls.k,d:e.ls.d},rmk:e.rmk};
-  });
+  return live;
+}
+// 列車「接近或停靠中」：接近＝到站前 90 秒起；停靠＝到站至開車。始發車開車前 5 分鐘起視為停靠中。
+// TDX 有列車位置（TrainLiveBoard）時以位置為準。
+function approaching(e,now,cfg){
+  if(!cfg.aDots||e.ls.k==='cancel'||e.ls.k==='uncertain')return false;
+  if(FORCE_APPROACH&&FORCE_APPROACH.id===e.id&&Date.now()<FORCE_APPROACH.until)return true;
+  if(e.pos!=null)return e.pos;
+  const delay=e.ls.eff-e.sched,dep=e.ls.eff;
+  if(e.term){const arr=e.sched+delay;return now>=arr-90e3&&now<arr+cfg.removeSec*1000}
+  if(e.arr==null)return now>=dep-5*60e3&&now<dep;
+  return now>=e.arr+delay-90e3&&now<dep;
+}
+function boardModel(now){
+  const cfg=C(),n=cfg.mode==='multi'?LM.n:2;
+  return liveList(now,cfg).slice(0,n).map(e=>({id:e.id,no:e.no,type:e.type,dir:e.dir,dest:e.dest,destEn:e.destEn,time:hhmm(e.sched),
+    plat:e.plat,cars:e.cars,line:e.line,branch:e.branch,term:e.term,after:e.after,st:{k:e.ls.k,d:e.ls.d},rmk:e.rmk,ad:approaching(e,now,cfg)}));
 }
 
 /* =====================================================================
@@ -631,13 +673,14 @@ function buildBoard(){
       <div class="clock" id="clock" style="left:${L.clock.x}px;width:${L.clock.w}px"></div></div>`;
   scr.innerHTML=h;
   DOM={scr,hdr:$('#hdr'),pbox:$('#pbox'),rows:$$('.rowin',scr),track:$('#track'),clock:$('#clock')};
-  applyStyleVars();renderedSig='';clockStr='';TK.cur=-1;TK.x=null;
+  applyStyleVars();renderedSig='';clockStr='';TK.cur=-1;TK.x=0;
   fitStage();render(true);
 }
 function applyStyleVars(){
   const r=document.documentElement.style;
   if(S.purple==='official'){r.setProperty('--blk-purple','#8B5CF0');r.setProperty('--ink-purple','#140B33')}
   else{r.setProperty('--blk-purple','#5A66EA');r.setProperty('--ink-purple','#0F1438')}
+  r.setProperty('--tk-alert',S.alertColor==='white'?'#F4F7FB':'#FFD94A');
   r.setProperty('--ff',S.font==='sys'?'"Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans","Noto Sans TC",sans-serif':'"Noto Sans","Noto Sans TC",sans-serif');
 }
 function fitStage(){
@@ -659,7 +702,6 @@ function statusHTML(st,lang,fsZh,fsEn,fsEn2,cfg){
     case 'delay':return zh?span(`晚<i class="sp"></i>${st.d}<i class="sp"></i>分`,fsZh,'t-st st-delay'):two(['Delay',`${st.d} min`],fsEn2,'t-st st-delay');
     case 'uncertain':return zh?span('開車未定',fsZh,'t-st st-red'):span('Uncertain',fsEn,'t-st st-red');
     case 'cancel':return zh?span('停駛',fsZh,'t-st st-red'):span('Canceled',fsEn,'t-st st-red');
-    case 'arr':return zh?span('即將進站',fsZh,'t-st'+(cfg.blink?' blink':'')):span('Arriving',fsEn,'t-st'+(cfg.blink?' blink':''));
     default:return zh?span('準點',fsZh,'t-st'):span('On Time',fsEn,'t-st');
   }
 }
@@ -678,6 +720,8 @@ function rowHTML(m,cfg,L,lang){
   const zh=lang==='zh',T=TYPES[m.type]||TYPES.LOCAL,blk=T.blk,isM=L===LM;
   let h='';
   if(cfg.dirColor==='bar')h+=`<div class="dirbar" style="background:var(${m.dir?'--dir-s':'--dir-n'})"></div>`;
+  if(m.ad){const D=L.dots,d=2*D.r,dl=`animation-delay:-${(Date.now()%1000)/1000}s`; // 兩點與時間同步，換頁重繪也不會錯拍
+    h+=`<div class="adots" style="left:${D.cx-D.r}px;width:${d}px;gap:${D.gap}px;--dot:var(--dot-${cfg.dotColor||'white'})"><i style="width:${d}px;height:${d}px;${dl}"></i><i style="width:${d}px;height:${d}px;${dl}"></i></div>`}
   const tx=L.time.x[cfg.mode],dx=L.dest.x[cfg.mode];
   h+=cell('l',tx,dx-tx-6,span(m.time,L.time.fs,'t-time'));
   const destTxt=zh?m.dest:(m.destEn||stEn(m.dest));
@@ -718,9 +762,10 @@ function fitCells(root){
 }
 function render(force){
   const now=nowMs(),cfg=C(),L=curL(),model=boardModel(now);
-  const sig=LANG+'|'+JSON.stringify(model)+'|'+cfg.dirColor+cfg.platform+cfg.blink;
+  const sig=LANG+'|'+JSON.stringify(model)+'|'+cfg.dirColor+cfg.platform+cfg.dotColor;
   if(!force&&sig===renderedSig)return;
   renderedSig=sig;
+  if(S.src==='tdx'&&TDX.tt&&model[0]&&!TDX.stops[model[0].no]&&S.tkStops)tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
   DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
   if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
   DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG)});
@@ -747,26 +792,102 @@ function clockSVG(str,h){
 let clockStr='';
 function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=clockSVG(s,curL().clock.h)}}
 
-/* ---------- 跑馬燈 ---------- */
-const TK={cur:-1,x:null,w:0,last:0,msgs:[]};
-function tickerMsgs(){
-  if(S.src==='scenario'){const i=SC().ticker||0;return[SCEN_TICKER[i],...SCEN_TICKER.filter((_,k)=>k!==i)]}
-  const date=rocDate(nowMs());
-  const base=String(S.ticker||'').split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/\{date\}/g,date));
-  if(S.src==='tdx'&&S.tdxAlerts&&TDX.alerts.length)return TDX.alerts.map(a=>'【營運通阻】'+a).concat(base);
-  return base.length?base:[''];
+/* ---------- 跑馬燈 ----------
+   照片 3、4 的訊息開頭都剛好停在最左邊，推論每則訊息是「從左緣出現→停留→往左捲到結尾→再停留→換下一則」，
+   所以畫面上隨時都是滿的。內容依序輪播：異常／通阻 → 首列停靠站（中、英）→ 一般訊息（中、英）。 */
+const TK={cur:-1,x:0,w:0,last:0,phase:'',t:0,queue:[],pending:[]};
+const HOLD1=3,HOLD2=2,HOLD_SHORT=6;
+function lines(v){return String(v||'').split(/\n+/).map(x=>x.trim()).filter(Boolean)}
+function enDate(ms){const p=tp(ms);
+  return`${['January','February','March','April','May','June','July','August','September','October','November','December'][p.mo-1]} ${p.d}, ${p.y} (${['Sun.','Mon.','Tue.','Wed.','Thu.','Fri.','Sat.'][p.dow]})`}
+function tickerPlan(){
+  const zh=lines(S.ticker),en=S.tkEn?lines(S.tickerEn):[],plan=[],n=Math.max(zh.length,en.length,1);
+  for(let i=0;i<n;i++){
+    if(S.tkAlerts)plan.push({k:'alert'});
+    if(S.tkStops){plan.push({k:'stops',l:'zh'});if(S.tkEn)plan.push({k:'stops',l:'en'})}
+    if(zh[i])plan.push({k:'text',l:'zh',t:zh[i]});
+    if(en[i])plan.push({k:'text',l:'en',t:en[i]});
+  }
+  return plan;
 }
-function nextMsg(){
-  TK.msgs=tickerMsgs();TK.cur=(TK.cur+1)%TK.msgs.length;
-  DOM.track.textContent=TK.msgs[TK.cur];TK.w=DOM.track.offsetWidth;
-  const L=curL();TK.x=L.clip[1]-L.clip[0];
+const TYPE_FULL={LOCAL:'區間車',FAST:'區間快車',PUYUMA:'普悠瑪號',TAROKO:'太魯閣號',ORD:'普快車'};
+function stopsMsgs(lang){
+  const m=boardModel(nowMs())[0];if(!m||m.term||m.st.k==='cancel')return[];
+  let zhL=m.after||[],enL=zhL.map(stEn);
+  if(S.src==='tdx'&&TDX.tt){const c=TDX.stops[m.no];if(!c){tdxFetchStops(m.no);return[]}zhL=c.zh;enL=c.en}
+  if(!zhL.length)return[];
+  const T=TYPES[m.type]||TYPES.LOCAL;
+  if(lang==='zh')return[{t:`${m.time} 開往${m.dest}　${m.no}次${TYPE_FULL[m.type]||T.zh}　沿途停靠站：${zhL.join('、')}`}];
+  return[{t:`${m.time} ${T.en.join(' ')} ${m.no} to ${m.destEn||stEn(m.dest)}　Stops: ${enL.join(', ')}`}];
+}
+// 模擬器的「全線中斷」區間：以所在車站附近的路段命名
+function disruptPair(st){
+  if(['臺南','善化','沙崙','新營'].includes(st))return['善化','永康'];
+  const i=TRUNK.findIndex(x=>x[0]===st);const j=i<0?-1:Math.min(TRUNK.length-1,i+1);
+  return j>i?[TRUNK[i][0],TRUNK[j][0]]:[st,st];
+}
+function alertMsgs(){
+  const out=[],cls='tk-alert';
+  if(S.src==='tdx'){for(const a of TDX.alerts)out.push({t:'【營運通阻】'+a,c:cls});return out}
+  if(S.src==='scenario')return out;
+  const now=nowMs(),cfg=C();
+  if(DISRUPT&&now<=DISRUPT.to){const [a,b]=disruptPair(cfg.station);
+    out.push({t:`【營運通阻】${a}＝${b}間電車線故障，雙線不通，${a}＝${b}間以公路接駁疏運，恢復時間未定，請旅客留意站內廣播。`,c:cls});
+    if(S.tkEn)out.push({t:`[Service Alert] Service between ${stEn(a)} and ${stEn(b)} is suspended due to an overhead line failure. Shuttle buses are provided. Please listen for station announcements.`,c:cls});
+  }
+  const ab=liveList(now,cfg).filter(e=>e.ls.k==='uncertain'||e.ls.k==='cancel');
+  if(ab.length){const top=ab.slice(0,4),more=ab.length>top.length;
+    out.push({t:'【旅客須知】'+top.map(e=>`${e.no}次往${e.dest}${e.ls.k==='cancel'?'停駛':'開車時間未定'}`).join('；')+(more?'等':'')+'，造成不便，敬請見諒。',c:cls});
+    if(S.tkEn)out.push({t:'[Notice] '+top.map(e=>`Train ${e.no} to ${stEn(e.dest)} ${e.ls.k==='cancel'?'is canceled':'departure time uncertain'}`).join('; ')+(more?', etc.':'.')+' We apologize for the inconvenience.',c:cls});
+  }
+  return out;
+}
+function resolveMsg(it){
+  if(it.k==='alert')return alertMsgs();
+  if(it.k==='stops')return stopsMsgs(it.l);
+  if(it.k==='raw')return[{t:it.t}];
+  const now=nowMs();return[{t:it.t.replace(/\{date\}/g,it.l==='en'?enDate(now):rocDate(now))}];
+}
+function takeMsg(){
+  if(TK.pending.length)return TK.pending.shift();
+  for(let guard=0;guard<80;guard++){
+    if(!TK.queue.length)TK.queue=tickerPlan();
+    if(!TK.queue.length)break;
+    const ms=resolveMsg(TK.queue.shift());
+    if(ms.length){TK.pending=ms.slice(1);return ms[0]}
+  }
+  return{t:''};
+}
+function msgHTML(m){return`<span class="${m.c||''}">${esc(m.t)}</span>`}
+function showMsg(m){DOM.track.innerHTML=msgHTML(m);TK.w=DOM.track.offsetWidth}
+function showFlow(){ // 連續捲動：一整輪訊息串成一條
+  const ms=[];for(let i=0;i<40;i++){const m=takeMsg();if(!m.t)break;ms.push(m);if(!TK.queue.length&&!TK.pending.length)break}
+  DOM.track.innerHTML=ms.map(msgHTML).join('<span class="gap" style="width:4em"></span>');TK.w=DOM.track.offsetWidth;
+}
+function tickerReset(){
+  TK.queue=[];TK.pending=[];TK.t=0;
+  const clipW=curL().clip[1]-curL().clip[0];
+  if(S.src==='scenario'){const i=SC().ticker||0;TK.pending=[];showMsg({t:SCEN_TICKER[i]});TK.x=SC().tickx||0}
+  else if(S.tickMode==='flow'){showFlow();TK.x=0}
+  else{showMsg(takeMsg());TK.x=0}
+  if(LOCK.tickx!=null)TK.x=LOCK.tickx;
+  TK.phase=TK.x<0?'scroll':'hold1';TK.cur=0;
+  if(S.tickMode==='flow')TK.phase='flow';
+  return clipW;
 }
 function tickerFrame(ts){
   const dt=TK.last?Math.min(.1,(ts-TK.last)/1000):0;TK.last=ts;
   if(DOM.track){
-    if(TK.cur<0){nextMsg();if(S.src==='scenario'||LOCK.tickx!=null){TK.x=LOCK.tickx!=null?LOCK.tickx:(SC().tickx||0)}}
-    if(!(LOCK.freeze&&LOCK.tickx!=null)&&!(LOCK.freeze&&S.src==='scenario'))TK.x-=S.tickSpeed*dt;
-    if(TK.x<-TK.w-20)nextMsg();
+    const L=curL(),clipW=L.clip[1]-L.clip[0],frozen=LOCK.freeze&&(LOCK.tickx!=null||S.src==='scenario');
+    if(TK.cur<0)tickerReset();
+    if(!frozen){
+      if(TK.phase==='flow'){TK.x-=S.tickSpeed*dt;if(TK.x<-TK.w){showFlow();TK.x=clipW}}
+      else if(TK.phase==='hold1'){TK.t+=dt;
+        if(TK.w<=clipW){if(TK.t>=HOLD_SHORT){showMsg(takeMsg());TK.x=0;TK.t=0}}
+        else if(TK.t>=HOLD1){TK.phase='scroll';TK.t=0}}
+      else if(TK.phase==='scroll'){TK.x-=S.tickSpeed*dt;if(TK.x<=clipW-TK.w){TK.x=clipW-TK.w;TK.phase='hold2';TK.t=0}}
+      else if(TK.phase==='hold2'){TK.t+=dt;if(TK.t>=HOLD2){showMsg(takeMsg());TK.x=0;TK.t=0;TK.phase='hold1'}}
+    }
     DOM.track.style.transform=`translate3d(${TK.x.toFixed(1)}px,0,0)`;
   }
   requestAnimationFrame(tickerFrame);
@@ -818,7 +939,7 @@ function parseTdxTimetable(j){
     const list=b.TimeTables||b.Timetables||b.TimeTable||(b.TrainNo?[b]:[]);
     for(const t of list){out.push({no:String(t.TrainNo),dir:Number(t.Direction!=null?t.Direction:b.Direction)||0,
       type:mapTdxType(nm(t,'TrainTypeName')),dest:nm(t,'DestinationStationName')||nm(t,'EndingStationName'),
-      destEn:nmEn(t,'DestinationStationName')||nmEn(t,'EndingStationName'),dep:t.DepartureTime||t.ArrivalTime,arrOnly:!t.DepartureTime})}
+      destEn:nmEn(t,'DestinationStationName')||nmEn(t,'EndingStationName'),dep:t.DepartureTime||t.ArrivalTime,arr:t.ArrivalTime||null,arrOnly:!t.DepartureTime})}
   }
   return out;
 }
@@ -829,6 +950,24 @@ function parseTdxLive(j){
     dest:nm(t,'EndingStationName'),destEn:nmEn(t,'EndingStationName'),dep:t.ScheduleDepartureTime||t.ScheduledDepartureTime||t.ScheduleArrivalTime}}
   return o;
 }
+// TrainLiveBoard：列車目前所在車站與狀態（TrainStationStatus 0＝進站中、1＝在站上、2＝已離站）
+function parseTdxPos(j){
+  const list=j&&(j.TrainLiveBoards||j.LiveBoards)||(Array.isArray(j)?j:[]);const o={};
+  for(const t of list){if(t&&t.TrainNo!=null)o[String(t.TrainNo)]={st:String(t.StationID||''),s:Number(t.TrainStationStatus)}}
+  return o;
+}
+// 首列列車的沿途停靠站（跑馬燈用）：DailyTrainTimetable/Today/TrainNo/{車次}
+async function tdxFetchStops(no){
+  if(TDX.stopsBusy[no])return;TDX.stopsBusy[no]=true;
+  try{
+    const j=await tdxGet(`DailyTrainTimetable/Today/TrainNo/${encodeURIComponent(no)}`);
+    const tt=(j&&(j.TrainTimetables||j.TrainTimeTables)||(Array.isArray(j)?j:[]))[0]||{};
+    const st=tt.StopTimes||tt.StopTime||[],me=ST[C().station];
+    const i=st.findIndex(x=>String(x.StationID)===String(me&&me.id)||nm(x,'StationName')===C().station);
+    const after=i>=0?st.slice(i+1):[];
+    TDX.stops[no]={zh:after.map(x=>nm(x,'StationName')),en:after.map(x=>nmEn(x,'StationName')||stEn(nm(x,'StationName')))};
+  }catch(e){TDX.stops[no]={zh:[],en:[]}}
+}
 function parseAlerts(j){
   const list=j&&j.Alerts||(Array.isArray(j)?j:[]);
   return list.filter(a=>a&&(a.Title||a.Description)).slice(0,4).map(a=>[nm(a,'Title'),nm(a,'Description')].filter(Boolean).join('：').replace(/\s+/g,' ').slice(0,180));
@@ -838,7 +977,9 @@ function tdxEntries(now){
   const mk=(no,o,lv)=>{const sched=hm2ms(o.dep,now);if(sched==null)return;
     const id='tdx/'+dk+'/'+no;let base={k:'ok'};
     if(lv){if(lv.rs===2)base={k:'cancel'};else if(lv.delay>0)base={k:'delay',d:lv.delay}}
-    out.push({id,no,type:o.type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,term:!!o.arrOnly,plat:lv&&lv.plat||null,cars:TYPES[o.type].cars,
+    const p=TDX.pos[no],me=ST[C().station],arr=o.arr?hm2ms(o.arr,now):null;
+    const pos=p?(p.st===String(me&&me.id)&&(p.s===0||p.s===1)):null; // 有位置資料：只有「在本站進站中／在站上」才亮圓點
+    out.push({id,no,type:o.type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,arr:arr!=null&&arr<=sched?arr:null,pos,term:!!o.arrOnly,plat:lv&&lv.plat||null,cars:TYPES[o.type].cars,
       line:lv&&lv.line||'',after:[],base})};
   for(const t of TDX.tt){seen.add(t.no);mk(t.no,t,TDX.live[t.no])}
   for(const no in TDX.live)if(!seen.has(no)){const lv=TDX.live[no];mk(no,lv,lv)}
@@ -849,9 +990,10 @@ async function tdxRefresh(full){
   TDX.busy=true;
   try{
     const key=dateKey(nowMs())+'/'+st.id;
-    if(full||!TDX.tt||TDX.ttKey!==key){TDX.tt=parseTdxTimetable(await tdxGet(`DailyStationTimetable/Today/Station/${st.id}`));TDX.ttKey=key}
+    if(full||!TDX.tt||TDX.ttKey!==key){TDX.tt=parseTdxTimetable(await tdxGet(`DailyStationTimetable/Today/Station/${st.id}`));TDX.ttKey=key;TDX.stops={};TDX.stopsBusy={}}
     TDX.live=parseTdxLive(await tdxGet(`StationLiveBoard/Station/${st.id}`));
-    if(S.tdxAlerts){try{TDX.alerts=parseAlerts(await tdxGet('Alert'))}catch(e){TDX.alerts=[]}}
+    try{TDX.pos=parseTdxPos(await tdxGet('TrainLiveBoard'))}catch(e){TDX.pos={}}
+    if(S.tkAlerts){try{TDX.alerts=parseAlerts(await tdxGet('Alert'))}catch(e){TDX.alerts=[]}}
     TDX.err=null;TDX.at=Date.now();
   }catch(e){TDX.err=String(e.message||e)}
   TDX.busy=false;updateTdxStat();render(true);
@@ -893,7 +1035,8 @@ panel.addEventListener('change',ev=>{
   if(k==='src'||k==='scenario')alignCycle();
   if(['station','mode','platform','src','scenario','bezel','lobbyFilter'].includes(k)){if(k==='src'||k==='scenario'){TK.cur=-1}buildBoard()}
   if(['purple','font'].includes(k)){applyStyleVars();setTimeout(()=>render(true),60)}
-  if(k==='ticker')TK.cur=-1;
+  if(['ticker','tickerEn','tickMode','tkStops','tkAlerts','tkEn'].includes(k))TK.cur=-1;
+  if(k==='alertColor')applyStyleVars();
   if(['src','proxy','station'].includes(k)&&S.src==='tdx'){TDX.tt=null;tdxRefresh(true)}
   syncPanel();render(true);
 });
@@ -903,9 +1046,10 @@ panel.addEventListener('click',ev=>{
   switch(a.dataset.act){
     case 'uncertain':if(first)OVR[first.id]={k:'uncertain',res:1e9};break;
     case 'cancel':if(first)OVR[first.id]={k:'cancel'};break;
-    case 'delay5':if(first){const cur=OVR[first.id]||{};const d=(first.st.k==='delay'?first.st.d:0)+5;OVR[first.id]={k:'delay',d}}break;
-    case 'disrupt':DISRUPT={from:now-3*3600e3,to:now+4*3600e3};break;
-    case 'clear':for(const k in OVR)delete OVR[k];DISRUPT=null;break;
+    case 'delay5':if(first){const d=(first.st.k==='delay'?first.st.d:0)+5;OVR[first.id]={k:'delay',d}}break;
+    case 'approach':if(first)FORCE_APPROACH={id:first.id,until:Date.now()+60e3};break;
+    case 'disrupt':DISRUPT={from:now-3*3600e3,to:now+4*3600e3};TK.cur=-1;break;
+    case 'clear':for(const k in OVR)delete OVR[k];DISRUPT=null;FORCE_APPROACH=null;TK.cur=-1;break;
   }
   render(true);
 });
@@ -943,10 +1087,15 @@ if(LOCK.lang)LANG=LOCK.lang;else LANG=langAt();
 buildBoard();
 requestAnimationFrame(tickerFrame);
 setInterval(()=>{updateClock();setLang(langAt());render(false)},250);
-setInterval(()=>{if(S.src==='tdx')tdxRefresh(false)},60e3);
+setInterval(()=>{if(S.src==='tdx')tdxRefresh(false)},30e3);
 if(S.src==='tdx')tdxRefresh(true);
 if(document.fonts){document.fonts.ready.then(()=>{render(true);TK.w=DOM.track.offsetWidth});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{render(true);if(DOM.track)TK.w=DOM.track.offsetWidth})}
 const hint=$('#hint');
+if(matchMedia('(pointer:coarse)').matches)hint.innerHTML='長按畫面 2 秒開啟設定'+(innerHeight>innerWidth?'　·　手機橫放看板更大':'');
+// 滑鼠閒置 3 秒隱藏游標（當成看板掛著時比較乾淨）
+let idleT=null;
+function poke(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(!panel.classList.contains('open'))document.body.classList.add('idle')},3000)}
+addEventListener('mousemove',poke);poke();
 if(LOCK.nohint||localStorage.getItem('trpids.hinted')){hint.remove()}
 else{setTimeout(()=>{hint.style.opacity=0;try{localStorage.setItem('trpids.hinted','1')}catch(e){}},4000);setTimeout(()=>hint.remove(),5200)}
 </script>
