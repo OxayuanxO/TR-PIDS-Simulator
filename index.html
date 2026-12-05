@@ -1,0 +1,954 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<title>臺鐵新一代車站列車資訊顯示器（PIDS）模擬</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap">
+<style>
+/* =====================================================================
+   色彩：依 4 張現場照片取樣後校正（相機白平衡偏藍，已扣除）
+   ===================================================================== */
+:root{
+  --bg-dark:#202227;      /* 第 1 班車列（近黑） */
+  --bg-slate:#3A4560;     /* 標題列、第 2 班車列（深灰藍） */
+  --bg-tick:#131417;      /* 跑馬燈列 */
+  --bezel:#0a0b0d;
+  --fg:#F4F7FB;
+  --fg-hdr:#E8EEF6;
+  --blk-purple:#5A66EA; --ink-purple:#0F1438;   /* 僅對號座：照片 2 呈藍紫 */
+  --blk-orange:#E8885A; --ink-orange:#24140C;   /* 可自由座自強、莒光 */
+  --blk-beige:#EFE4A2;  --ink-beige:#28220F;    /* 環島之星（照片 4） */
+  --blk-gold:#CFAE62;   --ink-gold:#211A0A;     /* 鳴日號（推測） */
+  --blk-blue:#2F63B0;   --ink-blue:#FFFFFF;     /* 藍皮解憂號（推測） */
+  --st-yellow:#FFD94A;
+  --st-red:#FF2F40;
+  --dir-n:#2D7DFF; --dir-s:#18B058;
+  --ff:"Noto Sans","Noto Sans TC",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#stage{position:fixed;inset:0;background:#000;touch-action:manipulation}
+#frame{position:absolute;left:0;top:0;transform-origin:0 0}
+.bezel{position:absolute;left:0;top:0;background:var(--bezel);border-radius:7px;
+  box-shadow:inset 0 0 0 1px #25272c,inset 0 0 0 3px #0a0b0d,inset 0 0 0 4px #17181b}
+.screen{position:absolute;overflow:hidden;background:var(--bg-dark);font-family:var(--ff);color:var(--fg);
+  font-kerning:normal;-webkit-font-smoothing:antialiased;text-rendering:geometricPrecision}
+.band{position:absolute;left:0;right:0;background:var(--bg-slate)}
+.row{position:absolute;left:0;right:0;overflow:hidden}
+.row.dark{background:var(--bg-dark)} .row.slate{background:var(--bg-slate)}
+.tick{position:absolute;left:0;right:0;background:var(--bg-tick);overflow:hidden}
+.dyn{transition:opacity .22s linear}
+.screen.fading .dyn{opacity:0}
+/* 文字格 */
+.c{position:absolute;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;line-height:1}
+.c.al{justify-content:flex-start}.c.ac{justify-content:center}.c.ar{justify-content:flex-end}
+.c>span{display:inline-block;transform-origin:left center}
+.c.ac>span{transform-origin:center center}.c.ar>span{transform-origin:right center}
+.two{display:inline-flex!important;flex-direction:column;align-items:center;line-height:.98}
+.two>b{display:block;font-weight:inherit}
+.hl{font-weight:700;color:var(--fg-hdr)}
+.t-time{font-weight:700;font-stretch:87%;letter-spacing:-1px;font-variant-numeric:tabular-nums}
+.t-dest{font-weight:700}
+.t-no{font-weight:500;letter-spacing:-.5px}
+.plain .t-no{font-weight:700}
+.t-type{font-weight:500}
+.plain .t-type{font-weight:700}
+.t-thin{opacity:.82}
+.t-st{font-weight:700}
+.t-rmk{font-weight:700}
+.st-delay{color:var(--st-yellow)} .st-red{color:var(--st-red)}
+.sp{display:inline-block;width:.18em}
+.blk{position:absolute}
+.blk.purple{background:var(--blk-purple)}.ink-purple{color:var(--ink-purple)}
+.blk.orange{background:var(--blk-orange)}.ink-orange{color:var(--ink-orange)}
+.blk.beige{background:var(--blk-beige)}.ink-beige{color:var(--ink-beige)}
+.blk.gold{background:var(--blk-gold)}.ink-gold{color:var(--ink-gold)}
+.blk.blue{background:var(--blk-blue)}.ink-blue{color:var(--ink-blue)}
+.dirbar{position:absolute;left:0;top:0;bottom:0;width:12px}
+.uline{border-bottom:6px solid transparent;padding-bottom:2px}
+.pbox{position:absolute;background:#F3F5F8;color:#1B2430;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:-2px;line-height:1}
+.clip{position:absolute;top:0;bottom:0;overflow:hidden}
+.track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;font-weight:500;will-change:transform;line-height:1}
+.clock{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;color:#EEF2F7}
+.clock svg{display:block}
+@keyframes blink{0%,54%{opacity:1}55%,100%{opacity:.12}}
+.blink{animation:blink 1s steps(1,end) infinite}
+@keyframes stopsScroll{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(var(--dx))}}
+.stops>span{animation:stopsScroll var(--dur) linear infinite}
+
+/* ============================ 設定面板 ============================ */
+#panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:rgba(18,20,24,.97);color:#e8ebf0;
+  font:14px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;
+  overflow:auto;z-index:20;display:none;box-shadow:-8px 0 30px rgba(0,0,0,.6);-webkit-user-select:text;user-select:text;padding-bottom:40px}
+#panel.open{display:block}
+#panel header{position:sticky;top:0;background:#111317;padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #2a2e36;z-index:2}
+#panel header h1{font-size:16px;margin:0;flex:1}
+#panel section{padding:10px 16px;border-bottom:1px solid #23262d}
+#panel h2{font-size:13px;color:#9fb3d1;margin:6px 0 8px;letter-spacing:.05em}
+#panel label{display:flex;align-items:center;gap:8px;margin:6px 0}
+#panel label>span{flex:0 0 132px;color:#c3cad5}
+#panel select,#panel input[type=number],#panel input[type=text],#panel input[type=datetime-local],#panel textarea{
+  flex:1;min-width:0;background:#1d2027;color:#eef;border:1px solid #363b45;border-radius:6px;padding:5px 7px;font:inherit}
+#panel textarea{width:100%;min-height:120px;resize:vertical;font-size:13px}
+#panel input[type=checkbox]{width:18px;height:18px}
+#panel button{background:#2b3442;color:#eef;border:1px solid #415066;border-radius:6px;padding:6px 10px;font:inherit;cursor:pointer}
+#panel button:hover{background:#364257}
+#panel .btns{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+#panel .note{color:#8d96a6;font-size:12px;margin:4px 0}
+#panel .stat{font-size:12px;color:#9ad19a;word-break:break-all}
+#panel .stat.err{color:#ff8b8b}
+#panel .hide{display:none!important}
+#hint{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(30,34,40,.85);color:#dfe6ef;
+  font:13px system-ui,"Noto Sans TC",sans-serif;padding:6px 12px;border-radius:14px;z-index:10;transition:opacity 1s;pointer-events:none}
+</style>
+</head>
+<body>
+<div id="stage"><div id="frame"></div></div>
+<div id="hint">按 <b>S</b> 或長按畫面 2 秒開啟設定　·　<b>F</b> 全螢幕</div>
+
+<aside id="panel" aria-label="設定">
+  <header><h1>PIDS 設定</h1><button id="btnFull">全螢幕 (F)</button><button id="btnClose">關閉 (S)</button></header>
+
+  <section>
+    <h2>顯示</h2>
+    <label><span>車站</span><select data-k="station" id="selStation"></select></label>
+    <label><span>版型</span><select data-k="mode">
+      <option value="platform">月台型（有月台方塊）</option>
+      <option value="lobby">大廳型（備註顯示月台）</option>
+      <option value="multi">大型多列（推測版型 16:9）</option></select></label>
+    <label id="rowPlat"><span>月台</span><select data-k="platform" id="selPlat"></select></label>
+    <label id="rowLobbyF"><span>大廳篩選</span><select data-k="lobbyFilter">
+      <option value="all">全部班次</option><option value="N">北上（順行）</option><option value="S">南下（逆行）</option><option value="plat">指定月台</option></select></label>
+    <label id="rowLobbyP"><span>指定月台</span><select data-k="lobbyPlat" id="selLobbyPlat"></select></label>
+    <label><span>排序規則</span><select data-k="sort">
+      <option value="photo">首列＝下一班確定開車，其餘依表定（依照片推論）</option>
+      <option value="sched">單純依表定時間</option>
+      <option value="abnLast">依預計開車，異常班次排最後</option></select></label>
+  </section>
+
+  <section>
+    <h2>中英文切換</h2>
+    <label><span>中文頁秒數</span><input type="number" min="0" max="120" step="1" data-k="zhSec"></label>
+    <label><span>英文頁秒數</span><input type="number" min="0" max="120" step="1" data-k="enSec"></label>
+    <label><span>過場</span><select data-k="fx"><option value="cut">瞬間切換</option><option value="fade">淡出淡入</option></select></label>
+    <p class="note">英文頁設 0 秒＝只顯示中文；中文頁設 0 秒＝只顯示英文。跑馬燈固定中文。</p>
+  </section>
+
+  <section>
+    <h2>跑馬燈</h2>
+    <textarea data-k="ticker" spellcheck="false"></textarea>
+    <p class="note">一行一則，依序由右往左捲動。可用 {date}＝今天民國日期（例：115年12月5日（六））。</p>
+    <label><span>速度（px/秒）</span><input type="number" min="20" max="600" step="10" data-k="tickSpeed"></label>
+  </section>
+
+  <section>
+    <h2>外觀</h2>
+    <label><span>方向色（北藍南綠）</span><select data-k="dirColor">
+      <option value="off">關閉（照片未見）</option><option value="bar">列左側色條</option><option value="underline">目的地底線</option></select></label>
+    <label><span>對號列車色塊</span><select data-k="purple">
+      <option value="photo">藍紫（依照片 2 校色）</option><option value="official">紫（依官方「紫色」說法）</option></select></label>
+    <label><span>即將進站提示</span><input type="checkbox" data-k="arriving"><span class="note" style="flex:1">推測功能，照片未見</span></label>
+    <label><span>提示閃爍</span><input type="checkbox" data-k="blink"></label>
+    <label><span>字型</span><select data-k="font">
+      <option value="web">Noto Sans TC／Noto Sans（網頁字型）</option>
+      <option value="sys">微軟正黑體／Segoe UI（裝置有安裝時）</option></select></label>
+    <label><span>顯示外框</span><input type="checkbox" data-k="bezel"></label>
+  </section>
+
+  <section>
+    <h2>資料來源</h2>
+    <label><span>來源</span><select data-k="src">
+      <option value="sim">內建模擬器</option><option value="tdx">TDX 真實資料（經 Worker 代理）</option><option value="scenario">照片情境重現</option></select></label>
+    <div id="grpScen">
+      <label><span>情境</span><select data-k="scenario">
+        <option value="photo1">照片1 善化 2 月台 10:03（英）</option>
+        <option value="photo2">照片2 新台南大廳 10:24（中）</option>
+        <option value="photo3">照片3 新台南大廳 10:23（中）</option>
+        <option value="photo4">照片4 新台南 1B 月台 10:19（英）</option></select></label>
+    </div>
+    <div id="grpTdx">
+      <label><span>Worker 網址</span><input type="text" data-k="proxy" placeholder="https://tr-pids-proxy.xxx.workers.dev"></label>
+      <label><span>月台未知的班次</span><select data-k="tdxUnknownPlat"><option value="show">照樣顯示</option><option value="hide">隱藏</option></select></label>
+      <label><span>營運通阻→跑馬燈</span><input type="checkbox" data-k="tdxAlerts"></label>
+      <div class="btns"><button id="btnTdx">立即更新</button></div>
+      <p class="stat" id="tdxStat">尚未連線</p>
+      <p class="note">金鑰只放在 Cloudflare Worker 環境變數，前端不保存任何金鑰。TDX 無「開車未定」欄位，此狀態僅模擬器提供。</p>
+    </div>
+  </section>
+
+  <section id="grpSim">
+    <h2>模擬器</h2>
+    <label><span>誤點機率 %</span><input type="number" min="0" max="100" step="1" data-k="pDelay"></label>
+    <label><span>開車未定機率 %</span><input type="number" min="0" max="100" step="0.1" data-k="pUncertain"></label>
+    <label><span>停駛機率 %</span><input type="number" min="0" max="100" step="0.1" data-k="pCancel"></label>
+    <label><span>觀光列車</span><input type="checkbox" data-k="tour"></label>
+    <label><span>停駛保留（分）</span><input type="number" min="0" max="600" step="5" data-k="cancelRetain"></label>
+    <label><span>誤點提前顯示（分）</span><input type="number" min="0" max="240" step="5" data-k="revealMin"></label>
+    <div class="btns">
+      <button data-act="uncertain">首列→開車未定</button>
+      <button data-act="cancel">首列→停駛</button>
+      <button data-act="delay5">首列誤點 +5 分</button>
+      <button data-act="disrupt">全線中斷（照片1情境）</button>
+      <button data-act="clear">清除異常</button>
+    </div>
+  </section>
+
+  <section>
+    <h2>模擬時鐘（一律臺灣時間 Asia/Taipei）</h2>
+    <label><span>時鐘</span><select data-k="clockMode"><option value="real">即時</option><option value="custom">自訂起始時間</option></select></label>
+    <label id="rowClkStart"><span>起始時間</span><input type="datetime-local" data-k="clockStart"></label>
+    <label id="rowClkSpeed"><span>倍速</span><select data-k="clockSpeed"><option value="1">1×</option><option value="5">5×</option><option value="30">30×</option><option value="120">120×</option></select></label>
+  </section>
+
+  <section>
+    <div class="btns"><button id="btnReset">重設為預設值</button></div>
+    <p class="note">快捷鍵：S 設定　F 全螢幕　L 立即切換中英　Esc 關閉面板。設定自動存於本機 localStorage。</p>
+  </section>
+</aside>
+
+<script>
+'use strict';
+/* =====================================================================
+   0. 工具
+   ===================================================================== */
+const $=(s,r=document)=>r.querySelector(s);
+const $$=(s,r=document)=>Array.from(r.querySelectorAll(s));
+const pad2=n=>String(n).padStart(2,'0');
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+function hash32(str){let h=2166136261>>>0;for(let i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+const rngFor=key=>mulberry32(hash32(String(key)));
+function pickW(r,list){let tot=0;for(const x of list)tot+=x[1];let v=r()*tot;for(const x of list){if((v-=x[1])<0)return x[0]}return list[list.length-1][0]}
+
+/* =====================================================================
+   1. 時間：一律 Asia/Taipei（UTC+8，臺灣無日光節約）
+   ===================================================================== */
+const TZ_OFF=8*3600e3;
+const SIM={base:null,realBase:0,speed:1,frozen:false};
+function nowMs(){if(SIM.base==null)return Date.now();if(SIM.frozen)return SIM.base;return SIM.base+(Date.now()-SIM.realBase)*SIM.speed}
+function tp(ms){const d=new Date(ms+TZ_OFF);return{y:d.getUTCFullYear(),mo:d.getUTCMonth()+1,d:d.getUTCDate(),h:d.getUTCHours(),mi:d.getUTCMinutes(),s:d.getUTCSeconds(),dow:d.getUTCDay()}}
+function tpeMidnight(ms){const d=new Date(ms+TZ_OFF);return Date.UTC(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate())-TZ_OFF}
+function dateKey(ms){const p=tp(ms);return`${p.y}-${pad2(p.mo)}-${pad2(p.d)}`}
+function hhmm(ms){const p=tp(ms);return pad2(p.h)+':'+pad2(p.mi)}
+function rocDate(ms){const p=tp(ms);return`${p.y-1911}年${p.mo}月${p.d}日（${'日一二三四五六'[p.dow]}）`}
+function parseTpe(str){ // 'YYYY-MM-DDTHH:MM' 視為臺灣時間
+  const m=/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})/.exec(str||'');if(!m)return null;
+  return Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5])-TZ_OFF}
+
+/* =====================================================================
+   2. 車種（色塊規則：紫＝僅對號座；橘＝可自由座自強/莒光；無色塊＝僅自由座；觀光列車專屬色）
+   en：英文頁字樣。Local Train / T.C.EXP / Formosa Express 有照片確認，其餘為推測
+   ===================================================================== */
+const TYPES={
+  TC3000:{zh:'自強3000',en:['T.C.EXP','3000'],blk:'purple',cars:12},
+  PUYUMA:{zh:'普悠瑪',en:['Puyuma'],blk:'purple',cars:8},
+  TAROKO:{zh:'太魯閣',en:['Taroko'],blk:'purple',cars:8},
+  TC:{zh:'自強號',en:['T.C.EXP'],blk:'orange',cars:12},
+  CK:{zh:'莒光號',en:['C.K.EXP'],blk:'orange',cars:10},
+  FAST:{zh:'區間快',en:['Fast Local','Train'],blk:null,cars:8},
+  LOCAL:{zh:'區間',en:['Local','Train'],blk:null,cars:8},
+  ORD:{zh:'普快',en:['Ordinary','Train'],blk:null,cars:5},
+  FORMOSA:{zh:'環島之星',en:['Formosa','Express'],blk:'beige',cars:8},
+  FUTURE:{zh:'鳴日號',en:['The Future'],blk:'gold',cars:8},
+  BLUE:{zh:'藍皮解憂號',en:['Blue Train'],blk:'blue',cars:5},
+};
+const SPEED={TC3000:100,PUYUMA:104,TAROKO:104,TC:94,CK:78,FAST:62,LOCAL:50,ORD:45,FORMOSA:88,FUTURE:72,BLUE:48};
+const DWELL={TC3000:1,PUYUMA:1,TAROKO:1,TC:1,CK:1.5,FAST:1,LOCAL:.5,ORD:1,FORMOSA:2,FUTURE:3,BLUE:2};
+
+/* =====================================================================
+   3. 路網：西部幹線（以山線為主軸，km 以臺北為 0）＋沙崙支線
+   [中文, 英文, km, TDX/臺鐵 4 碼站碼, 等級 A 大站/B 小站]
+   ===================================================================== */
+const TRUNK=[
+ ['基隆','Keelung',-28.3,'0900','A'],['七堵','Qidu',-21.4,'0930','A'],['汐止','Xizhi',-14.0,'0960','B'],
+ ['南港','Nangang',-9.1,'0980','A'],['松山','Songshan',-6.4,'0990','A'],['臺北','Taipei',0,'1000','A'],
+ ['萬華','Wanhua',2.9,'1010','B'],['板橋','Banqiao',7.2,'1020','A'],['樹林','Shulin',12.6,'1040','A'],
+ ['鶯歌','Yingge',19.8,'1070','B'],['桃園','Taoyuan',28.8,'1080','A'],['中壢','Zhongli',38.8,'1100','A'],
+ ['楊梅','Yangmei',50.3,'1120','B'],['湖口','Hukou',63.0,'1160','B'],['竹北','Zhubei',72.2,'1180','B'],
+ ['新竹','Hsinchu',77.8,'1210','A'],['竹南','Zhunan',96.8,'1250','B'],['苗栗','Miaoli',114.7,'3160','B'],
+ ['豐原','Fengyuan',152.4,'3230','A'],['臺中','Taichung',165.9,'3300','A'],['新烏日','Xinwuri',175.4,'3340','B'],
+ ['彰化','Changhua',181.7,'3360','A'],['員林','Yuanlin',197.2,'3390','A'],['田中','Tianzhong',211.7,'3420','B'],
+ ['二水','Ershui',219.5,'3430','B'],['斗六','Douliu',236.9,'3470','A'],['斗南','Dounan',243.9,'3480','B'],
+ ['民雄','Minxiong',255.0,'4060','B'],['嘉義','Chiayi',263.0,'4080','A'],['新營','Xinying',291.8,'4120','A'],
+ ['隆田','Longtian',303.3,'4150','B'],['善化','Shanhua',314.1,'4170','B'],['新市','Xinshi',319.3,'4190','B'],
+ ['永康','Yongkang',321.6,'4200','B'],['臺南','Tainan',325.8,'4220','A'],['保安','Bao\'an',333.0,'4250','B'],
+ ['中洲','Zhongzhou',336.6,'4270','B'],['岡山','Gangshan',350.4,'4310','B'],['楠梓','Nanzi',357.4,'4330','B'],
+ ['新左營','Xinzuoying',363.0,'4340','A'],['高雄','Kaohsiung',371.5,'4400','A'],['鳳山','Fengshan',378.4,'4440','B'],
+ ['九曲堂','Jiuqutang',386.0,'4460','B'],['屏東','Pingtung',392.6,'5000','A'],['潮州','Chaozhou',410.0,'5050','A'],
+ ['枋寮','Fangliao',432.5,'5120','B'],['臺東','Taitung',530.0,'6000','A'],
+];
+const JCT='中洲';
+const BRANCH=[['長榮大學','Chang Jung Christian Univ.',2.6,'4271','B'],['沙崙','Shalun',5.3,'4272','A']];
+const ST={};
+TRUNK.forEach((s,i)=>ST[s[0]]={zh:s[0],en:s[1],km:s[2],id:s[3],grade:s[4],idx:i,branch:false});
+BRANCH.forEach((s,i)=>ST[s[0]]={zh:s[0],en:s[1],bkm:s[2],id:s[3],grade:s[4],idx:i,branch:true,km:ST[JCT].km+s[2]});
+const SELECTABLE=['南港','臺北','板橋','桃園','中壢','新竹','臺中','彰化','員林','斗六','嘉義','新營','善化','臺南','新左營','高雄','屏東','潮州','沙崙'];
+const PLATFORMS={'臺南':['1A','1B','2A','2B'],'善化':['1','2'],'沙崙':['1','2'],'臺北':['1A','1B','2A','2B','3A','3B','4A','4B'],
+  '員林':['1','2'],'斗六':['1','2'],'新營':['1','2'],'潮州':['1','2','3']};
+const platsOf=st=>PLATFORMS[st]||['1A','1B','2A','2B'];
+const stEn=zh=>ST[zh]?ST[zh].en:zh;
+const linpos=n=>ST[n].km;
+const bk=n=>n===JCT?0:ST[n].bkm;
+function segD(a,b){const A=ST[a],B=ST[b];return(A.branch||B.branch)?Math.abs(bk(a)-bk(b)):Math.abs(A.km-B.km)}
+function trunkSeg(a,b){const i=ST[a].idx,j=ST[b].idx,o=[];if(i<=j)for(let k=i;k<=j;k++)o.push(TRUNK[k][0]);else for(let k=i;k>=j;k--)o.push(TRUNK[k][0]);return o}
+function branchOut(b){const o=[];for(const s of BRANCH){o.push(s[0]);if(s[0]===b)break}return o}
+function pathBetween(a,b){
+  const A=ST[a],B=ST[b];let names;
+  if(!A.branch&&!B.branch)names=trunkSeg(a,b);
+  else if(A.branch&&!B.branch)names=[...branchOut(a).reverse(),...trunkSeg(JCT,b)];
+  else if(!A.branch&&B.branch)names=[...trunkSeg(a,JCT),...branchOut(b)];
+  else{const ia=A.idx,ib=B.idx;names=[];if(ia<=ib)for(let k=ia;k<=ib;k++)names.push(BRANCH[k][0]);else for(let k=ia;k>=ib;k--)names.push(BRANCH[k][0])}
+  let d=0;return names.map((n,i)=>{if(i>0)d+=segD(names[i-1],n);return{st:n,d}});
+}
+
+/* =====================================================================
+   4. 模擬時刻表產生器（每日以日期為種子，結果固定、可重現）
+   車次規則：自強系 1xx（南下奇數/北上偶數）、莒光 5xx、區間車 4 碼（南部 3xxx；沙崙線 37xx，
+   與照片 3713/3725/3708 一致）、區間快 4 碼且第二碼為 0（如 3005）、環島之星 1/2。
+   ===================================================================== */
+const CORE=new Set(['臺北','板橋','臺中','彰化','嘉義','臺南','新左營','高雄']);
+const SEA_SKIP=new Set(['苗栗','豐原','臺中','新烏日']);
+function stopRuleFor(type,r,line){
+  const skipA={TC3000:.28,PUYUMA:.35,TAROKO:.35,FORMOSA:.5,FUTURE:.6,TC:.12}[type]||0;
+  const takeB={TC:.25,CK:.6,FAST:.4}[type]||0;
+  const memo={};
+  return st=>{
+    if(line==='海'&&SEA_SKIP.has(st))return false;
+    if(type==='LOCAL'||type==='ORD'||type==='BLUE')return true;
+    if(st in memo)return memo[st];
+    const s=ST[st];let v;
+    if(CORE.has(st))v=true;else if(s.grade==='A')v=r()>=skipA;else v=r()<takeB;
+    return memo[st]=v;
+  };
+}
+function buildTrip(o){
+  const r=rngFor(o.seed||('t'+o.no)),rule=stopRuleFor(o.type,r,o.line),path=pathBetween(o.from,o.to);
+  const stops=[];let t=o.t0,prevD=0;
+  for(let i=0;i<path.length;i++){
+    const p=path[i];
+    if(i===0){stops.push({st:p.st,arr:null,dep:t});continue}
+    t+=(p.d-prevD)/o.speed*60;prevD=p.d;
+    if(i===path.length-1){stops.push({st:p.st,arr:t,dep:null});break}
+    if(rule(p.st)){const arr=t;t+=o.dwell;stops.push({st:p.st,arr,dep:t})}
+  }
+  for(const s of stops){if(s.arr!=null)s.arr=Math.round(s.arr);if(s.dep!=null)s.dep=Math.max(Math.round(s.dep),s.arr==null?-1e9:s.arr)}
+  return{no:String(o.no),type:o.type,from:o.from,to:o.to,dir:linpos(o.to)>linpos(o.from)?1:0,stops,
+    line:o.line||'',branch:ST[o.from].branch||ST[o.to].branch,cars:o.cars||TYPES[o.type].cars};
+}
+function anchorTrip(tr,st,minute){const s=tr.stops.find(x=>x.st===st);if(!s)return tr;const dl=minute-(s.dep!=null?s.dep:s.arr);
+  for(const x of tr.stops){if(x.arr!=null)x.arr+=dl;if(x.dep!=null)x.dep+=dl}return tr}
+const hwAt=(min,peak,off)=>{const m=((min%1440)+1440)%1440;return((m>=390&&m<540)||(m>=990&&m<1170))?peak:off};
+const LOCAL_ROUTES=[ // [北端, 南端, 尖峰班距, 離峰班距, 車次前兩碼, 車種]
+ ['基隆','新竹',20,30,'11','LOCAL'],['七堵','中壢',20,40,'12','LOCAL'],['樹林','新竹',30,60,'13','LOCAL'],
+ ['新竹','苗栗',30,60,'21','LOCAL'],['苗栗','彰化',20,40,'22','LOCAL'],['彰化','斗六',30,40,'23','LOCAL'],['彰化','嘉義',40,60,'24','LOCAL'],
+ ['嘉義','潮州',30,60,'31','LOCAL'],['新營','屏東',30,60,'32','LOCAL'],['嘉義','新左營',60,90,'33','LOCAL'],['臺南','屏東',60,90,'34','LOCAL'],
+ ['新左營','潮州',30,40,'35','LOCAL'],['高雄','枋寮',60,90,'36','LOCAL'],['沙崙','臺南',30,40,'37','LOCAL'],['沙崙','善化',60,90,'37','LOCAL'],
+ ['基隆','新竹',120,180,'10','FAST'],['新竹','嘉義',150,180,'20','FAST'],['彰化','潮州',150,180,'30','FAST'],
+];
+const DAY_CACHE={};
+function getDay(dk){if(!DAY_CACHE[dk])DAY_CACHE[dk]=genDay(dk);return DAY_CACHE[dk]}
+function genDay(dk){
+  const R=rngFor('day'+dk),trips=[],dow=new Date(dk+'T00:00:00Z').getUTCDay();
+  const lineFor=(type,from,to)=>{const a=linpos(from),b=linpos(to),lo=Math.min(a,b),hi=Math.max(a,b);
+    if(lo<ST['竹南'].km&&hi>ST['彰化'].km)return R()<(type==='CK'?.5:.15)?'海':'山';return''};
+  // ---- 長途：南下 ----
+  const exS=[];let t=5*60+45+R()*8;
+  while(t<20*60+40){exS.push({t0:t,from:pickW(R,[['臺北',30],['七堵',28],['樹林',20],['南港',17],['基隆',5]])});t+=24+R()*18}
+  [[5*60+15,'新竹'],[5*60+40,'臺中'],[6*60+5,'彰化'],[6*60+30,'嘉義'],[7*60,'臺中'],[7*60+35,'嘉義']].forEach(([m,f])=>exS.push({t0:m+R()*10,from:f}));
+  exS.sort((a,b)=>a.t0-b.t0);
+  let nS=0,cS=0;
+  for(const e of exS){
+    let type=e.from==='基隆'?'CK':pickW(R,[['TC3000',45],['TC',38],['PUYUMA',10],['CK',6],['TAROKO',1]]);
+    let to=pickW(R,[['潮州',35],['高雄',25],['新左營',18],['屏東',15],['臺東',7]]);
+    if(to==='臺東'&&!['TC','CK','PUYUMA'].includes(type))to='潮州';
+    const no=type==='CK'?501+2*(cS++):101+2*(nS++);
+    trips.push(buildTrip({no,type,from:e.from,to,t0:e.t0,speed:SPEED[type],dwell:DWELL[type],line:lineFor(type,e.from,to),seed:dk+'/'+no}));
+  }
+  // ---- 長途：北上 ----
+  const exN=[];t=5*60+10+R()*8;
+  while(t<20*60+20){exN.push({t0:t,from:pickW(R,[['潮州',35],['高雄',25],['新左營',18],['屏東',15],['臺東',7]])});t+=24+R()*18}
+  [[19*60+50,'潮州','嘉義'],[20*60+40,'高雄','臺中'],[21*60+20,'新左營','彰化'],[21*60+50,'高雄','嘉義']].forEach(([m,f,to])=>exN.push({t0:m+R()*10,from:f,to}));
+  exN.sort((a,b)=>a.t0-b.t0);
+  let nN=0,cN=0;
+  for(const e of exN){
+    let type=pickW(R,[['TC3000',45],['TC',38],['PUYUMA',10],['CK',6],['TAROKO',1]]);
+    if(e.from==='臺東'&&!['TC','CK','PUYUMA'].includes(type))type='TC';
+    const to=e.to||(type==='CK'&&R()<.3?'基隆':pickW(R,[['七堵',30],['臺北',28],['樹林',22],['南港',20]]));
+    const no=type==='CK'?502+2*(cN++):102+2*(nN++);
+    trips.push(buildTrip({no,type,from:e.from,to,t0:e.t0,speed:SPEED[type],dwell:DWELL[type],line:lineFor(type,e.from,to),seed:dk+'/'+no}));
+  }
+  // ---- 區間車／區間快 ----
+  const ctr={},endAt={}; // endAt：各終點已有的區間車到達時刻，避免兩條路線同時各開一班到同一終點
+  for(const [n,s,peak,off,pre,type] of LOCAL_ROUTES){
+    for(const way of [0,1]){
+      const from=way===0?n:s,to=way===0?s:n,dir=linpos(to)>linpos(from)?1:0; // 1＝南下（奇數車次）
+      let tt=5*60+5+R()*25;const end=23*60+R()*25;
+      while(tt<end){
+        const key=pre+'/'+dir,k=(ctr[key]||0)+1;if(k>49)break;
+        const no=Number(pre)*100+2*(k-1)+(dir===1?1:2);
+        const tr=buildTrip({no,type,from,to,t0:tt,speed:SPEED[type],dwell:DWELL[type],seed:dk+'/'+no});
+        const arr=tr.stops[tr.stops.length-1].arr,ek=type+'/'+to,list=endAt[ek]=endAt[ek]||[];
+        if(!list.some(x=>Math.abs(x-arr)<5)){ctr[key]=k;list.push(arr);trips.push(tr)}
+        tt+=hwAt(tt,peak,off)*(.9+R()*.2);
+      }
+    }
+  }
+  // ---- 觀光列車（示意班表）----
+  if(S.tour){
+    if(dow===6)trips.push(anchorTrip(buildTrip({no:1,type:'FORMOSA',from:'高雄',to:'臺北',t0:600,speed:SPEED.FORMOSA,dwell:2,seed:dk+'/1'}),'臺南',10*60+42));
+    if(dow===0)trips.push(buildTrip({no:2,type:'FORMOSA',from:'臺北',to:'高雄',t0:8*60+15,speed:SPEED.FORMOSA,dwell:2,seed:dk+'/2'}));
+    if(dow===5)trips.push(buildTrip({no:81,type:'FUTURE',from:'臺北',to:'臺東',t0:7*60+10,speed:SPEED.FUTURE,dwell:3,seed:dk+'/81'}));
+    if(dow===0)trips.push(buildTrip({no:82,type:'FUTURE',from:'臺東',to:'臺北',t0:9*60+20,speed:SPEED.FUTURE,dwell:3,seed:dk+'/82'}));
+    if(dow===6||dow===0){trips.push(buildTrip({no:3671,type:'BLUE',from:'高雄',to:'臺東',t0:8*60+5,speed:SPEED.BLUE,dwell:2,seed:dk+'/3671'}));
+      trips.push(buildTrip({no:3672,type:'BLUE',from:'臺東',to:'高雄',t0:14*60+30,speed:SPEED.BLUE,dwell:2,seed:dk+'/3672'}))}
+  }
+  return trips;
+}
+function platFor(st,tr){
+  const P=platsOf(st);if(P.length===1)return P[0];
+  const h=hash32(st+'#'+tr.no),half=Math.ceil(P.length/2);
+  let g=tr.dir===1?P.slice(0,half):P.slice(half);
+  if(h%4===0)g=tr.dir===1?P.slice(half):P.slice(0,half);
+  if(!g.length)g=P;return g[(h>>>3)%g.length];
+}
+function baseStatus(id){
+  const r=rngFor('st'+id),x=r(),pc=S.pCancel/100,pu=S.pUncertain/100,pd=S.pDelay/100;
+  if(x<pc)return{k:'cancel'};
+  if(x<pc+pu)return{k:'uncertain',res:25+Math.floor(r()*80),extra:3+Math.floor(r()*10)};
+  if(x<pc+pu+pd)return{k:'delay',d:1+Math.min(45,Math.floor(-Math.log(1-r())*5))};
+  return{k:'ok'};
+}
+function simEntries(stName,now){
+  const out=[],base=tpeMidnight(now);
+  for(const off of [-1,0,1]){
+    const mid=base+off*864e5,dk=dateKey(mid);
+    for(const tr of getDay(dk)){
+      const i=tr.stops.findIndex(s=>s.st===stName);if(i<0)continue;
+      const s=tr.stops[i],term=s.dep==null,sched=mid+(term?s.arr:s.dep)*60e3;
+      if(sched<now-8*3600e3||sched>now+14*3600e3)continue;
+      const id=dk+'/'+tr.no;
+      out.push({id,no:tr.no,type:tr.type,dir:tr.dir,dest:tr.to,sched,term,plat:platFor(stName,tr),cars:tr.cars,
+        line:tr.line,branch:tr.branch,after:tr.stops.slice(i+1).map(x=>x.st),base:baseStatus(id)});
+    }
+  }
+  return out;
+}
+
+/* =====================================================================
+   5. 照片情境（用來與 4 張照片逐張比對）
+   ===================================================================== */
+const SCEN={
+  photo1:{station:'善化',mode:'platform',platform:'2',time:'2026-12-05T10:03',lang:'en',cancelRetain:600,ticker:1,tickx:-30,
+    trains:[{no:'3713',type:'LOCAL',dest:'沙崙',t:'08:16',plat:'2',st:{k:'uncertain',res:1e9},rmk:'-',dir:1},
+            {no:'3708',type:'LOCAL',dest:'善化',t:'09:06',plat:'2',st:{k:'cancel'},rmk:'-',dir:0,term:true}]},
+  photo2:{station:'臺南',mode:'lobby',lobbyFilter:'plat',lobbyPlat:'2A',time:'2026-12-05T10:24',lang:'zh',ticker:0,tickx:-16,
+    trains:[{no:'107',type:'PUYUMA',dest:'潮州',t:'10:33',plat:'2A',dir:1},
+            {no:'164',type:'TC3000',dest:'七堵',t:'10:25',plat:'2A',st:{k:'uncertain',res:1e9},dir:0},
+            {no:'3136',type:'LOCAL',dest:'嘉義',t:'10:47',plat:'2A',dir:0},
+            {no:'3711',type:'LOCAL',dest:'沙崙',t:'11:12',plat:'2A',dir:1}]},
+  photo3:{station:'臺南',mode:'lobby',lobbyFilter:'S',time:'2026-12-05T10:23',lang:'zh',ticker:2,tickx:2,
+    trains:[{no:'103',type:'TC',dest:'潮州',t:'10:58',plat:'1B',st:{k:'delay',d:4},rmk:'-',dir:1},
+            {no:'3725',type:'LOCAL',dest:'沙崙',t:'11:03',plat:'1A',st:{k:'uncertain',res:1e9},rmk:{zh:'沙崙',en:'Shalun'},dir:1},
+            {no:'3141',type:'LOCAL',dest:'潮州',t:'11:20',plat:'1A',dir:1}]},
+  photo4:{station:'臺南',mode:'platform',platform:'1B',time:'2026-12-05T10:19',lang:'en',ticker:3,tickx:-15,
+    trains:[{no:'1',type:'FORMOSA',dest:'臺北',t:'10:42',plat:'1B',rmk:'',dir:0},
+            {no:'103',type:'TC',dest:'潮州',t:'10:58',plat:'1B',st:{k:'delay',d:4},rmk:{zh:'12車廂',en:'12 Cars'},dir:1},
+            {no:'3138',type:'LOCAL',dest:'嘉義',t:'11:15',plat:'1B',dir:0}]},
+};
+const SCEN_TICKER=[
+  '座席，串聯山嵐號或藍皮解憂號，走進花東縱谷、南迴微笑曲線，品味在地旬味餐點與特色甜品，在陽光灑落的風景裡放下忙碌，享受慢活鐵道旅程。',
+  '品味在地旬味餐點與特色甜品，在陽光灑落的風景裡放下忙碌，享受慢活鐵道旅程。',
+  '勿輕信不合理獲利、零風險之投資騙局，鐵路警察局臺中分局關心您，如有疑問請撥打165反詐騙諮詢專線。',
+  '將於115年12月5日（六）於太魯閣臺地登場，免費參加，邀請您一同共襄盛舉。'];
+function scenEntries(sc){
+  const day=tpeMidnight(parseTpe(sc.time));
+  return sc.trains.map(t=>{const [h,m]=t.t.split(':').map(Number),id='sc/'+t.no;
+    return{id,no:t.no,type:t.type,dir:t.dir,dest:t.dest,sched:day+(h*60+m)*60e3,term:!!t.term,plat:t.plat,cars:TYPES[t.type].cars,
+      line:'',after:[],base:t.st||{k:'ok'},rmk:t.rmk}});
+}
+
+/* =====================================================================
+   6. 設定（localStorage）
+   ===================================================================== */
+const LS_KEY='trpids.settings.v1';
+const DEF_TICKER=[
+  '歡迎搭乘臺鐵列車，候車時請站在黃色警戒線後方，列車進站時請勿跨越，上下車請留意月台間隙。',
+  '臺鐵觀光列車座席，串聯山嵐號或藍皮解憂號，走進花東縱谷、南迴微笑曲線，品味在地旬味餐點與特色甜品，在陽光灑落的風景裡放下忙碌。',
+  '勿輕信不合理獲利、零風險之投資騙局，鐵路警察局關心您，如有疑問請撥打165反詐騙諮詢專線。',
+  '鐵道文化市集將於{date}於車站前廣場登場，免費參加，邀請您一同共襄盛舉。',
+].join('\n');
+const DEF={station:'臺南',mode:'platform',platform:'1B',lobbyFilter:'all',lobbyPlat:'2A',sort:'photo',
+  zhSec:8,enSec:8,fx:'cut',ticker:DEF_TICKER,tickSpeed:150,
+  dirColor:'off',purple:'photo',arriving:false,blink:true,font:'web',bezel:true,
+  src:'sim',scenario:'photo4',proxy:'',tdxUnknownPlat:'show',tdxAlerts:true,
+  pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
+  clockMode:'real',clockStart:'2026-12-05T10:19',clockSpeed:1};
+function loadLS(){try{return JSON.parse(localStorage.getItem(LS_KEY))||{}}catch(e){return{}}}
+let S=Object.assign({},DEF,loadLS());
+function saveLS(){try{const o={};for(const k in DEF)o[k]=S[k];localStorage.setItem(LS_KEY,JSON.stringify(o))}catch(e){}}
+// 網址參數（僅本次有效，方便截圖比對）：?scenario=photo2&lang=zh&freeze=1&mode=lobby&time=10:24
+const URLP=new URLSearchParams(location.search);
+const LOCK={lang:URLP.get('lang'),freeze:URLP.has('freeze'),tickx:URLP.has('tickx')?Number(URLP.get('tickx')):null,nohint:URLP.has('nohint')};
+for(const k of ['station','mode','platform','src','scenario','lobbyFilter','lobbyPlat','dirColor','purple','sort','font'])if(URLP.has(k))S[k]=URLP.get(k);
+if(URLP.has('scenario'))S.src='scenario';
+if(URLP.has('time')){const v=URLP.get('time');S.clockMode='custom';S.clockStart=v.length<=5?dateKey(Date.now())+'T'+v:v}
+if(URLP.has('bezel'))S.bezel=URLP.get('bezel')!=='0';
+const SC=()=>SCEN[S.scenario]||SCEN.photo4;
+function C(){ // 生效設定（情境模式會覆寫車站/版型等）
+  if(S.src!=='scenario')return S;
+  const sc=SC(),o=Object.assign({},S);
+  for(const k of ['station','mode','platform','lobbyFilter','lobbyPlat','cancelRetain'])if(sc[k]!=null)o[k]=sc[k];
+  if(!sc.lobbyFilter)o.lobbyFilter='all';
+  return o;
+}
+function applyClock(){
+  if(S.src==='scenario'){SIM.base=parseTpe(SC().time);SIM.speed=1}
+  else if(S.clockMode==='custom'){SIM.base=parseTpe(S.clockStart)||Date.now();SIM.speed=Number(S.clockSpeed)||1}
+  else{SIM.base=null;SIM.speed=1}
+  SIM.realBase=Date.now();SIM.frozen=LOCK.freeze&&SIM.base!=null;
+}
+
+/* =====================================================================
+   7. 版面規格（看板原生解像度，依照片量測）
+   兩班車看板：1920×540（32:9；照片實測可視區約 3.6～3.7:1）
+   ===================================================================== */
+const BZ=14;
+const L2={W:1920,H:540,rows:[[98,147],[245,147]],tick:[392,148],hdrH:98,
+  bandTop:{lobby:0,platform:18},
+  box:{x:18,y:3,w:112,h:95,fs:78},
+  time:{x:{lobby:78,platform:128},fs:100},
+  dest:{x:{lobby:312,platform:364},xr:614,fsZh:76,fsEn:58},
+  blk:{x:626,xr:1269,pad:5,r:16},
+  no:{xr:884,w:250,fs:84},
+  type:{cx:1072,w:366,fsZh:80,fsEn1:40,fsEn2:35,fsPlain:60},
+  st:{cx:1450,w:312,fsZh:74,fsEn:54,fsEn2:46},
+  rmk:{x:1636,w:262,fsZh:60,fsEn:50},
+  clip:[0,1662],clock:{x:1684,w:208,h:58},tickFs:62,hdrFsZh:64,hdrFsEn:50};
+const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{multi:0},
+  time:{x:{multi:56},fs:78},
+  dest:{x:{multi:262},xr:500,fsZh:60,fsEn:46},
+  blk:{x:512,xr:1000,pad:6,r:14},
+  no:{xr:700,w:190,fs:66},
+  type:{cx:850,w:280,fsZh:58,fsEn1:34,fsEn2:29,fsPlain:46},
+  via:{cx:1092,w:150,fsZh:48,fsEn:36},
+  plat:{cx:1232,w:120,fs:60},
+  st:{cx:1420,w:250,fsZh:58,fsEn:44,fsEn2:38},
+  stops:{x:1572,w:330,fs:42},
+  clip:[0,1662],clock:{x:1690,w:202,h:52},tickFs:56,hdrFsZh:46,hdrFsEn:40};
+// 月台型（照片 1、4）：班車列較高、跑馬燈列較矮（約為班車列的 0.7 倍），月台方塊與標題列等高
+const L2P=Object.assign({},L2,{rows:[[95,164],[259,164]],tick:[423,117],hdrH:95,bandTop:{platform:0},
+  box:{x:18,y:6,w:100,h:83,fs:58},time:{x:{platform:70},fs:104},
+  dest:{x:{platform:336},xr:614,fsZh:78,fsEn:60},no:{xr:884,w:250,fs:88},
+  type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68},
+  st:{cx:1450,w:312,fsZh:76,fsEn:56,fsEn2:48},rmk:{x:1636,w:262,fsZh:62,fsEn:52},
+  clock:{x:1684,w:208,h:54},tickFs:60});
+const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
+
+/* =====================================================================
+   8. 狀態引擎
+   ===================================================================== */
+const OVR={};          // 手動覆寫：id → status
+let DISRUPT=null;      // 全線中斷：{from,to}
+function liveStatus(e,now,cfg){
+  let b=OVR[e.id]||e.base;
+  if(DISRUPT&&e.sched>=DISRUPT.from&&e.sched<=DISRUPT.to)b=(hash32(e.id)%3===0)?{k:'cancel'}:{k:'uncertain',res:1e9};
+  const reveal=now>=e.sched-cfg.revealMin*60e3;
+  switch(b.k){
+    case 'cancel':return{k:'cancel',eff:e.sched,until:e.sched+cfg.cancelRetain*60e3};
+    case 'uncertain':{const ra=e.sched+b.res*60e3;
+      if(now<ra)return reveal?{k:'uncertain',eff:Infinity}:{k:'ok',eff:e.sched};
+      const d=b.res+(b.extra||5);return{k:'delay',d,eff:e.sched+d*60e3}}
+    case 'delay':return reveal?{k:'delay',d:b.d,eff:e.sched+b.d*60e3}:{k:'ok',eff:e.sched+b.d*60e3};
+    default:return{k:'ok',eff:e.sched};
+  }
+}
+function visible(e,ls,now,cfg){
+  if(ls.k==='cancel')return now<ls.until;
+  if(ls.k==='uncertain')return true;
+  return now<ls.eff+cfg.removeSec*1000;
+}
+let TDX={tt:null,ttKey:'',live:{},alerts:[],err:null,at:0,busy:false};
+function sourceEntries(now,cfg){
+  if(S.src==='scenario')return scenEntries(SC());
+  if(S.src==='tdx'&&TDX.tt)return tdxEntries(now);
+  return simEntries(cfg.station,now);
+}
+function boardModel(now){
+  const cfg=C(),L=curL(),n=cfg.mode==='multi'?LM.n:2;
+  let ents=sourceEntries(now,cfg);
+  if(cfg.mode==='platform')ents=ents.filter(e=>e.plat===cfg.platform||(e.plat==null&&cfg.tdxUnknownPlat==='show'));
+  else if(cfg.mode==='lobby'){
+    if(cfg.lobbyFilter==='N')ents=ents.filter(e=>e.dir===0);
+    else if(cfg.lobbyFilter==='S')ents=ents.filter(e=>e.dir===1);
+    else if(cfg.lobbyFilter==='plat')ents=ents.filter(e=>e.plat===cfg.lobbyPlat);
+  }
+  let live=[];
+  for(const e of ents){const ls=liveStatus(e,now,cfg);if(visible(e,ls,now,cfg))live.push(Object.assign({},e,{ls}))}
+  const bySched=(a,b)=>a.sched-b.sched||(a.no<b.no?-1:1);
+  const definite=x=>x.ls.k==='ok'||x.ls.k==='delay';
+  if(cfg.sort==='sched')live.sort(bySched);
+  else if(cfg.sort==='abnLast'){const d=live.filter(definite).sort((a,b)=>a.ls.eff-b.ls.eff||bySched(a,b));live=d.concat(live.filter(x=>!definite(x)).sort(bySched))}
+  else{const d=live.filter(definite).sort((a,b)=>a.ls.eff-b.ls.eff||bySched(a,b));
+    if(d.length){const f=d[0];live=[f].concat(live.filter(x=>x!==f).sort(bySched))}else live.sort(bySched)}
+  return live.slice(0,n).map(e=>{
+    const arriving=cfg.arriving&&definite(e)&&now>=e.ls.eff-2*60e3&&now<e.ls.eff;
+    return{id:e.id,no:e.no,type:e.type,dir:e.dir,dest:e.dest,destEn:e.destEn,time:hhmm(e.sched),plat:e.plat,cars:e.cars,line:e.line,
+      branch:e.branch,term:e.term,after:e.after,st:arriving?{k:'arr'}:{k:e.ls.k,d:e.ls.d},rmk:e.rmk};
+  });
+}
+
+/* =====================================================================
+   9. 繪製
+   ===================================================================== */
+const frame=$('#frame');
+let DOM={},LANG='zh',renderedSig='';
+function cellBox(ax,x,w){return ax==='c'?x-w/2:ax==='r'?x-w:x}
+function cell(ax,x,w,inner,cls=''){
+  return`<div class="c fit a${ax==='c'?'c':ax==='r'?'r':'l'} ${cls}" style="left:${cellBox(ax,x,w)}px;width:${w}px">${inner}</div>`;
+}
+function span(txt,fs,cls='',style=''){return`<span class="${cls}" style="font-size:${fs}px;${style}">${txt}</span>`}
+function two(lines,fs,cls=''){return`<span class="two ${cls}" style="font-size:${fs}px">${lines.map(l=>`<b>${esc(l)}</b>`).join('')}</span>`}
+function buildBoard(){
+  const cfg=C(),L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz;
+  frame.style.width=W+'px';frame.style.height=H+'px';
+  frame.innerHTML=`<div class="bezel" style="width:${W}px;height:${H}px;${bz?'':'background:none;box-shadow:none'}"></div>
+    <div class="screen" id="scr" style="left:${bz}px;top:${bz}px;width:${L.W}px;height:${L.H}px"></div>`;
+  const scr=$('#scr');
+  const bandTop=(L.bandTop[cfg.mode]||0);
+  let h=`<div class="band" style="top:${bandTop}px;height:${L.hdrH-bandTop}px"></div>`;
+  h+=`<div class="dyn" id="hdr" style="position:absolute;left:0;right:0;top:${bandTop}px;height:${L.hdrH-bandTop}px"></div>`;
+  if(cfg.mode==='platform')h+=`<div class="pbox" id="pbox" style="left:${L.box.x}px;top:${L.box.y}px;width:${L.box.w}px;height:${L.box.h}px;font-size:${L.box.fs}px"></div>`;
+  const rows=cfg.mode==='multi'?Array.from({length:LM.n},(_,i)=>[LM.rowTop+i*LM.rowH,LM.rowH]):L.rows;
+  rows.forEach(([top,hh],i)=>{h+=`<div class="row ${i%2?'slate':'dark'}" style="top:${top}px;height:${hh}px"><div class="dyn rowin" style="position:absolute;inset:0"></div></div>`});
+  const [tt,th]=L.tick;
+  h+=`<div class="tick" style="top:${tt}px;height:${th}px">
+      <div class="clip" style="left:${L.clip[0]}px;width:${L.clip[1]-L.clip[0]}px"><div class="track" id="track" style="font-size:${L.tickFs}px"></div></div>
+      <div class="clock" id="clock" style="left:${L.clock.x}px;width:${L.clock.w}px"></div></div>`;
+  scr.innerHTML=h;
+  DOM={scr,hdr:$('#hdr'),pbox:$('#pbox'),rows:$$('.rowin',scr),track:$('#track'),clock:$('#clock')};
+  applyStyleVars();renderedSig='';clockStr='';TK.cur=-1;TK.x=null;
+  fitStage();render(true);
+}
+function applyStyleVars(){
+  const r=document.documentElement.style;
+  if(S.purple==='official'){r.setProperty('--blk-purple','#8B5CF0');r.setProperty('--ink-purple','#140B33')}
+  else{r.setProperty('--blk-purple','#5A66EA');r.setProperty('--ink-purple','#0F1438')}
+  r.setProperty('--ff',S.font==='sys'?'"Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans","Noto Sans TC",sans-serif':'"Noto Sans","Noto Sans TC",sans-serif');
+}
+function fitStage(){
+  const L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz,vw=innerWidth,vh=innerHeight,s=Math.min(vw/W,vh/H);
+  frame.style.transform=`translate(${(vw-W*s)/2}px,${(vh-H*s)/2}px) scale(${s})`;
+}
+function hdrLabels(cfg,L,lang){
+  const zh=lang==='zh',plat=cfg.mode==='platform',fs=zh?L.hdrFsZh:L.hdrFsEn;
+  const timeL=plat?['l',L.box.x+L.box.w+18]:['c',L.time.x[cfg.mode]+(L===LM?92:110)];
+  const items=[[zh?'時間':'Time',...timeL,200],[zh?'開往':'Dest.','l',L.dest.x[cfg.mode]+6,240],
+    [zh?'車次':'No.','r',L.no.xr+(zh?0:20),220],[zh?'車種':'Train Type','c',L.type.cx,330]];
+  if(L===LM)items.push([zh?'經由':'Via','c',L.via.cx,160],[zh?'月台':'Plat.','c',L.plat.cx,140],[zh?'狀態':'Status','c',L.st.cx,240],[zh?'停靠站':'Stops','l',L.stops.x,300]);
+  else items.push([zh?'狀態':'Status','c',L.st.cx,260],[zh?'備註':'Rmk.','l',L.rmk.x,240]);
+  return items.map(([t,ax,x,w])=>cell(ax,x,w,span(esc(t),fs,'hl'))).join('');
+}
+function statusHTML(st,lang,fsZh,fsEn,fsEn2,cfg){
+  const zh=lang==='zh';
+  switch(st.k){
+    case 'delay':return zh?span(`晚<i class="sp"></i>${st.d}<i class="sp"></i>分`,fsZh,'t-st st-delay'):two(['Delay',`${st.d} min`],fsEn2,'t-st st-delay');
+    case 'uncertain':return zh?span('開車未定',fsZh,'t-st st-red'):span('Uncertain',fsEn,'t-st st-red');
+    case 'cancel':return zh?span('停駛',fsZh,'t-st st-red'):span('Canceled',fsEn,'t-st st-red');
+    case 'arr':return zh?span('即將進站',fsZh,'t-st'+(cfg.blink?' blink':'')):span('Arriving',fsEn,'t-st'+(cfg.blink?' blink':''));
+    default:return zh?span('準點',fsZh,'t-st'):span('On Time',fsEn,'t-st');
+  }
+}
+function remarkOf(m,cfg,lang){
+  const zh=lang==='zh';
+  if(m.rmk!=null){if(typeof m.rmk==='object')return zh?m.rmk.zh:m.rmk.en;return m.rmk}
+  if(cfg.mode==='lobby')return m.plat?(zh?`${m.plat}月台`:`Platform ${m.plat}`):'-';
+  if(m.line==='海')return zh?'經海線':'Via Coast Line';
+  if(m.type==='TC'||m.type==='TC3000')return zh?`${m.cars}車廂`:`${m.cars} Cars`;
+  return'-';
+}
+function viaOf(m,lang){const zh=lang==='zh';
+  if(m.line==='山')return zh?'山線':'Mountain';if(m.line==='海')return zh?'海線':'Coast';if(m.branch)return zh?'沙崙線':'Shalun Line';return'-'}
+function rowHTML(m,cfg,L,lang){
+  if(!m)return'';
+  const zh=lang==='zh',T=TYPES[m.type]||TYPES.LOCAL,blk=T.blk,isM=L===LM;
+  let h='';
+  if(cfg.dirColor==='bar')h+=`<div class="dirbar" style="background:var(${m.dir?'--dir-s':'--dir-n'})"></div>`;
+  const tx=L.time.x[cfg.mode],dx=L.dest.x[cfg.mode];
+  h+=cell('l',tx,dx-tx-6,span(m.time,L.time.fs,'t-time'));
+  const destTxt=zh?m.dest:(m.destEn||stEn(m.dest));
+  const ul=cfg.dirColor==='underline'?`border-bottom-color:var(${m.dir?'--dir-s':'--dir-n'})`:'';
+  h+=cell('l',dx,L.dest.xr-dx,span(esc(destTxt),zh?L.dest.fsZh:L.dest.fsEn,'t-dest'+(ul?' uline':''),ul));
+  if(blk)h+=`<div class="blk ${blk}" style="left:${L.blk.x}px;width:${L.blk.xr-L.blk.x}px;top:${L.blk.pad}px;bottom:${L.blk.pad}px;border-radius:${L.blk.r}px"></div>`;
+  const ink=blk?'ink-'+blk:'plain';
+  h+=cell('r',L.no.xr,L.no.w,span(esc(m.no),L.no.fs,'t-no'),ink);
+  let ty;
+  if(zh)ty=span(esc(T.zh),Math.round(L.type.fsZh*(T.zh.replace(/\d/g,'').length>=4?.86:1)),'t-type');
+  else if(!blk)ty=two(T.en,L.type.fsPlain,'t-type');
+  else ty=T.en.length>1?two(T.en,L.type.fsEn2,'t-type t-thin'):span(esc(T.en[0]),L.type.fsEn1,'t-type t-thin');
+  h+=cell('c',L.type.cx,L.type.w,ty,ink);
+  if(isM){
+    h+=cell('c',L.via.cx,L.via.w,span(esc(viaOf(m,lang)),zh?L.via.fsZh:L.via.fsEn,'t-rmk'));
+    h+=cell('c',L.plat.cx,L.plat.w,span(esc(m.plat||'-'),L.plat.fs,'t-rmk'));
+  }
+  h+=cell('c',L.st.cx,L.st.w,statusHTML(m.st,lang,L.st.fsZh,L.st.fsEn,L.st.fsEn2,cfg));
+  if(isM){
+    const list=m.term?(zh?'終點站':'Terminal'):m.after.slice(0,12).map(n=>zh?n:stEn(n)).join(zh?'、':', ')||'-';
+    h+=`<div class="c al stops" style="left:${L.stops.x}px;width:${L.stops.w}px;overflow:hidden">${span(esc(list),L.stops.fs,'t-rmk','font-weight:500')}</div>`;
+  }else{
+    const r=remarkOf(m,cfg,lang);
+    h+=cell('l',L.rmk.x,L.rmk.w,span(esc(r),zh?L.rmk.fsZh:L.rmk.fsEn,'t-rmk'));
+  }
+  return h;
+}
+function fitCells(root){
+  for(const c of $$('.fit',root)){
+    const sp=c.firstElementChild;if(!sp)continue;
+    sp.style.transform='';const w=sp.offsetWidth,max=c.clientWidth;
+    if(w>max+0.5)sp.style.transform=`scaleX(${(max/w).toFixed(4)})`;
+  }
+  for(const c of $$('.stops',root)){
+    const sp=c.firstElementChild;if(!sp)continue;const over=sp.offsetWidth-c.clientWidth;
+    if(over>2){sp.style.setProperty('--dx',(-over)+'px');sp.style.setProperty('--dur',(5+over/45).toFixed(1)+'s')}else sp.style.animation='none';
+  }
+}
+function render(force){
+  const now=nowMs(),cfg=C(),L=curL(),model=boardModel(now);
+  const sig=LANG+'|'+JSON.stringify(model)+'|'+cfg.dirColor+cfg.platform+cfg.blink;
+  if(!force&&sig===renderedSig)return;
+  renderedSig=sig;
+  DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
+  if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
+  DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG)});
+  fitCells(DOM.scr);
+  if(DOM.pbox){const sp=DOM.pbox;sp.style.fontSize=(String(cfg.platform).length>2?Math.round(L.box.fs*.75):L.box.fs)+'px'}
+}
+
+/* ---------- 時鐘：7 段式筆畫字（SVG 自繪，對照照片右下角時鐘） ---------- */
+const SEG={'0':[[[0,0],[1,0],[1,1],[0,1],[0,0]]],'1':[[[.5,0],[.5,1]]],'2':[[[0,0],[1,0],[1,.5],[0,.5],[0,1],[1,1]]],
+ '3':[[[0,0],[1,0],[1,1],[0,1]],[[0,.5],[1,.5]]],'4':[[[0,0],[0,.5],[1,.5]],[[1,0],[1,1]]],'5':[[[1,0],[0,0],[0,.5],[1,.5],[1,1],[0,1]]],
+ '6':[[[1,0],[0,0],[0,1],[1,1],[1,.5],[0,.5]]],'7':[[[0,0],[1,0],[1,1]]],'8':[[[0,0],[1,0],[1,1],[0,1],[0,0]],[[0,.5],[1,.5]]],
+ '9':[[[1,.5],[0,.5],[0,0],[1,0],[1,1],[0,1]]]};
+function clockSVG(str,h){
+  const sw=h*.135,dw=h*.6,oneW=h*.16,gap=h*.24,colW=h*.34;let x=0,d='',dots='';
+  for(const ch of str){
+    if(ch===':'){const cx=x+colW/2;dots+=`<circle cx="${cx.toFixed(1)}" cy="${(h*.3).toFixed(1)}" r="${(sw*.62).toFixed(1)}"/><circle cx="${cx.toFixed(1)}" cy="${(h*.74).toFixed(1)}" r="${(sw*.62).toFixed(1)}"/>`;x+=colW+gap;continue}
+    const w=ch==='1'?oneW:dw,ix=x+sw/2,iy=sw/2,iw=Math.max(.01,w-sw),ih=h-sw;
+    for(const pl of SEG[ch]||[])d+='M'+pl.map(([u,v])=>`${(ix+u*iw).toFixed(1)} ${(iy+v*ih).toFixed(1)}`).join('L');
+    x+=w+gap;
+  }
+  x-=gap;
+  return`<svg width="${x.toFixed(1)}" height="${h}" viewBox="0 0 ${x.toFixed(1)} ${h}" aria-label="${str}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw.toFixed(1)}" stroke-linejoin="round" stroke-linecap="square"/><g fill="currentColor">${dots}</g></svg>`;
+}
+let clockStr='';
+function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=clockSVG(s,curL().clock.h)}}
+
+/* ---------- 跑馬燈 ---------- */
+const TK={cur:-1,x:null,w:0,last:0,msgs:[]};
+function tickerMsgs(){
+  if(S.src==='scenario'){const i=SC().ticker||0;return[SCEN_TICKER[i],...SCEN_TICKER.filter((_,k)=>k!==i)]}
+  const date=rocDate(nowMs());
+  const base=String(S.ticker||'').split(/\n+/).map(s=>s.trim()).filter(Boolean).map(s=>s.replace(/\{date\}/g,date));
+  if(S.src==='tdx'&&S.tdxAlerts&&TDX.alerts.length)return TDX.alerts.map(a=>'【營運通阻】'+a).concat(base);
+  return base.length?base:[''];
+}
+function nextMsg(){
+  TK.msgs=tickerMsgs();TK.cur=(TK.cur+1)%TK.msgs.length;
+  DOM.track.textContent=TK.msgs[TK.cur];TK.w=DOM.track.offsetWidth;
+  const L=curL();TK.x=L.clip[1]-L.clip[0];
+}
+function tickerFrame(ts){
+  const dt=TK.last?Math.min(.1,(ts-TK.last)/1000):0;TK.last=ts;
+  if(DOM.track){
+    if(TK.cur<0){nextMsg();if(S.src==='scenario'||LOCK.tickx!=null){TK.x=LOCK.tickx!=null?LOCK.tickx:(SC().tickx||0)}}
+    if(!(LOCK.freeze&&LOCK.tickx!=null)&&!(LOCK.freeze&&S.src==='scenario'))TK.x-=S.tickSpeed*dt;
+    if(TK.x<-TK.w-20)nextMsg();
+    DOM.track.style.transform=`translate3d(${TK.x.toFixed(1)}px,0,0)`;
+  }
+  requestAnimationFrame(tickerFrame);
+}
+
+/* ---------- 中英切換 ---------- */
+let cycleStart=Date.now();
+function langAt(){
+  if(LOCK.lang==='zh'||LOCK.lang==='en')return LOCK.lang;
+  if(LOCK.freeze&&S.src==='scenario'&&SC().lang)return SC().lang; // 凍結截圖：停在照片當下那一頁
+  const z=Math.max(0,+S.zhSec||0),e=Math.max(0,+S.enSec||0);
+  if(e===0)return'zh';if(z===0)return'en';
+  const t=((Date.now()-cycleStart)/1000)%(z+e);return t<z?'zh':'en';
+}
+function alignCycle(){ // 情境模式：從照片拍到的那一頁開始輪播
+  if(S.src==='scenario'&&SC().lang){const z=Math.max(0,+S.zhSec||0);cycleStart=SC().lang==='en'?Date.now()-z*1000:Date.now()}}
+function forceLang(l){ // L 鍵：立即切換，並讓新語言從頭計時
+  const z=Math.max(0,+S.zhSec||0);cycleStart=l==='en'?Date.now()-z*1000:Date.now();setLang(l)}
+let fading=false;
+function setLang(l){
+  if(l===LANG||fading)return;
+  if(S.fx==='fade'){fading=true;DOM.scr.classList.add('fading');
+    setTimeout(()=>{LANG=l;render(true);DOM.scr.classList.remove('fading');setTimeout(()=>fading=false,240)},230)}
+  else{LANG=l;render(true)}
+}
+
+/* =====================================================================
+   10. TDX（經 Cloudflare Worker 代理，前端不含金鑰）
+   ===================================================================== */
+function mapTdxType(name){
+  name=name||'';
+  if(/普悠瑪/.test(name))return'PUYUMA';if(/太魯閣/.test(name))return'TAROKO';if(/環島之星/.test(name))return'FORMOSA';
+  if(/鳴日/.test(name))return'FUTURE';if(/藍皮/.test(name))return'BLUE';if(/3000/.test(name))return'TC3000';
+  if(/自強/.test(name))return'TC';if(/莒光/.test(name))return'CK';if(/區間快/.test(name))return'FAST';
+  if(/普快|普通/.test(name))return'ORD';return'LOCAL';
+}
+const nm=(o,k)=>o&&o[k]?(typeof o[k]==='object'?(o[k].Zh_tw||o[k].Zh||''):o[k]):'';
+const nmEn=(o,k)=>o&&o[k]&&typeof o[k]==='object'?(o[k].En||''):'';
+async function tdxGet(path){
+  const base=String(S.proxy||'').trim().replace(/\/+$/,'');if(!base)throw new Error('未設定 Worker 網址');
+  const r=await fetch(`${base}/tra/${path}`,{headers:{accept:'application/json'}});
+  if(!r.ok)throw new Error(`${path} → HTTP ${r.status}`);return r.json();
+}
+function hm2ms(s,now){const m=/(\d{1,2}):(\d{2})/.exec(s||'');if(!m)return null;
+  let t=tpeMidnight(now)+(+m[1]*60+ +m[2])*60e3;if(t<now-12*3600e3)t+=864e5;if(t>now+12*3600e3)t-=864e5;return t}
+function parseTdxTimetable(j){
+  const blocks=j&&(j.StationTimetables||j.StationTimeTables)||(Array.isArray(j)?j:[]);const out=[];
+  for(const b of blocks){
+    const list=b.TimeTables||b.Timetables||b.TimeTable||(b.TrainNo?[b]:[]);
+    for(const t of list){out.push({no:String(t.TrainNo),dir:Number(t.Direction!=null?t.Direction:b.Direction)||0,
+      type:mapTdxType(nm(t,'TrainTypeName')),dest:nm(t,'DestinationStationName')||nm(t,'EndingStationName'),
+      destEn:nmEn(t,'DestinationStationName')||nmEn(t,'EndingStationName'),dep:t.DepartureTime||t.ArrivalTime,arrOnly:!t.DepartureTime})}
+  }
+  return out;
+}
+function parseTdxLive(j){
+  const list=j&&(j.StationLiveBoards||j.TrainLiveBoards)||(Array.isArray(j)?j:[]);const o={};
+  for(const t of list){o[String(t.TrainNo)]={delay:Number(t.DelayTime)||0,plat:t.Platform||null,rs:t.RunningStatus,
+    line:t.TripLine===1?'山':t.TripLine===2?'海':'',dir:t.Direction,type:mapTdxType(nm(t,'TrainTypeName')),
+    dest:nm(t,'EndingStationName'),destEn:nmEn(t,'EndingStationName'),dep:t.ScheduleDepartureTime||t.ScheduledDepartureTime||t.ScheduleArrivalTime}}
+  return o;
+}
+function parseAlerts(j){
+  const list=j&&j.Alerts||(Array.isArray(j)?j:[]);
+  return list.filter(a=>a&&(a.Title||a.Description)).slice(0,4).map(a=>[nm(a,'Title'),nm(a,'Description')].filter(Boolean).join('：').replace(/\s+/g,' ').slice(0,180));
+}
+function tdxEntries(now){
+  const out=[],seen=new Set(),dk=dateKey(now);
+  const mk=(no,o,lv)=>{const sched=hm2ms(o.dep,now);if(sched==null)return;
+    const id='tdx/'+dk+'/'+no;let base={k:'ok'};
+    if(lv){if(lv.rs===2)base={k:'cancel'};else if(lv.delay>0)base={k:'delay',d:lv.delay}}
+    out.push({id,no,type:o.type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,term:!!o.arrOnly,plat:lv&&lv.plat||null,cars:TYPES[o.type].cars,
+      line:lv&&lv.line||'',after:[],base})};
+  for(const t of TDX.tt){seen.add(t.no);mk(t.no,t,TDX.live[t.no])}
+  for(const no in TDX.live)if(!seen.has(no)){const lv=TDX.live[no];mk(no,lv,lv)}
+  return out;
+}
+async function tdxRefresh(full){
+  if(S.src!=='tdx'||TDX.busy)return;const cfg=C(),st=ST[cfg.station];if(!st)return;
+  TDX.busy=true;
+  try{
+    const key=dateKey(nowMs())+'/'+st.id;
+    if(full||!TDX.tt||TDX.ttKey!==key){TDX.tt=parseTdxTimetable(await tdxGet(`DailyStationTimetable/Today/Station/${st.id}`));TDX.ttKey=key}
+    TDX.live=parseTdxLive(await tdxGet(`StationLiveBoard/Station/${st.id}`));
+    if(S.tdxAlerts){try{TDX.alerts=parseAlerts(await tdxGet('Alert'))}catch(e){TDX.alerts=[]}}
+    TDX.err=null;TDX.at=Date.now();
+  }catch(e){TDX.err=String(e.message||e)}
+  TDX.busy=false;updateTdxStat();render(true);
+}
+function updateTdxStat(){
+  const el=$('#tdxStat');if(!el)return;
+  if(TDX.err){el.textContent='錯誤：'+TDX.err+'（目前改用模擬器資料）';el.classList.add('err')}
+  else if(TDX.at){el.textContent=`已更新 ${hhmm(TDX.at)}　時刻表 ${TDX.tt?TDX.tt.length:0} 班　即時 ${Object.keys(TDX.live).length} 班　通阻 ${TDX.alerts.length} 則`;el.classList.remove('err')}
+}
+
+/* =====================================================================
+   11. 設定面板
+   ===================================================================== */
+const panel=$('#panel');
+function fillSelect(sel,opts,val){sel.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');sel.value=val}
+function syncPanel(){
+  fillSelect($('#selStation'),SELECTABLE.map(n=>[n,n==='臺南'?'臺南（新台南地下站）Tainan':n==='南港'?'南港（新系統示範站）Nangang':`${n} ${ST[n].en}`]),S.station);
+  const P=platsOf(S.station);if(!P.includes(S.platform))S.platform=P[P.length>1?1:0];if(!P.includes(S.lobbyPlat))S.lobbyPlat=P[0];
+  fillSelect($('#selPlat'),P.map(p=>[p,p+' 月台']),S.platform);
+  fillSelect($('#selLobbyPlat'),P.map(p=>[p,p+' 月台']),S.lobbyPlat);
+  for(const el of $$('[data-k]',panel)){const k=el.dataset.k;if(el.id==='selStation'||el.id==='selPlat'||el.id==='selLobbyPlat')continue;
+    if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k]}
+  $('#rowPlat').classList.toggle('hide',S.mode!=='platform');
+  $('#rowLobbyF').classList.toggle('hide',S.mode!=='lobby');
+  $('#rowLobbyP').classList.toggle('hide',!(S.mode==='lobby'&&S.lobbyFilter==='plat'));
+  $('#grpScen').classList.toggle('hide',S.src!=='scenario');
+  $('#grpTdx').classList.toggle('hide',S.src!=='tdx');
+  $('#rowClkStart').classList.toggle('hide',S.clockMode!=='custom');
+  $('#rowClkSpeed').classList.toggle('hide',S.clockMode!=='custom');
+  updateTdxStat();
+}
+const NUMK=new Set(['zhSec','enSec','tickSpeed','pDelay','pUncertain','pCancel','cancelRetain','revealMin','clockSpeed']);
+panel.addEventListener('change',ev=>{
+  const el=ev.target,k=el.dataset&&el.dataset.k;if(!k)return;
+  let v=el.type==='checkbox'?el.checked:el.value;if(NUMK.has(k))v=Number(v)||0;
+  S[k]=v;saveLS();
+  if(['pDelay','pUncertain','pCancel','tour'].includes(k))for(const d in DAY_CACHE)delete DAY_CACHE[d];
+  if(['src','scenario','clockMode','clockStart','clockSpeed'].includes(k))applyClock();
+  if(k==='src'||k==='scenario')alignCycle();
+  if(['station','mode','platform','src','scenario','bezel','lobbyFilter'].includes(k)){if(k==='src'||k==='scenario'){TK.cur=-1}buildBoard()}
+  if(['purple','font'].includes(k)){applyStyleVars();setTimeout(()=>render(true),60)}
+  if(k==='ticker')TK.cur=-1;
+  if(['src','proxy','station'].includes(k)&&S.src==='tdx'){TDX.tt=null;tdxRefresh(true)}
+  syncPanel();render(true);
+});
+panel.addEventListener('click',ev=>{
+  const a=ev.target.closest('[data-act]');if(!a)return;
+  const now=nowMs(),first=boardModel(now)[0];
+  switch(a.dataset.act){
+    case 'uncertain':if(first)OVR[first.id]={k:'uncertain',res:1e9};break;
+    case 'cancel':if(first)OVR[first.id]={k:'cancel'};break;
+    case 'delay5':if(first){const cur=OVR[first.id]||{};const d=(first.st.k==='delay'?first.st.d:0)+5;OVR[first.id]={k:'delay',d}}break;
+    case 'disrupt':DISRUPT={from:now-3*3600e3,to:now+4*3600e3};break;
+    case 'clear':for(const k in OVR)delete OVR[k];DISRUPT=null;break;
+  }
+  render(true);
+});
+function openPanel(o){panel.classList.toggle('open',o);if(o)syncPanel()}
+$('#btnClose').onclick=()=>openPanel(false);
+$('#btnFull').onclick=()=>toggleFull();
+$('#btnTdx').onclick=()=>tdxRefresh(true);
+$('#btnReset').onclick=()=>{if(!confirm('確定要把所有設定重設為預設值？'))return;S=Object.assign({},DEF);saveLS();applyClock();for(const d in DAY_CACHE)delete DAY_CACHE[d];TK.cur=-1;buildBoard();syncPanel()};
+function toggleFull(){const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
+  else{const e=d.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}}
+document.addEventListener('keydown',ev=>{
+  const tag=(ev.target.tagName||'').toLowerCase();if(['input','textarea','select'].includes(tag))return;
+  if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
+  const k=ev.key.toLowerCase();
+  if(k==='s'){openPanel(!panel.classList.contains('open'));ev.preventDefault()}
+  else if(k==='escape')openPanel(false);
+  else if(k==='f')toggleFull();
+  else if(k==='l')forceLang(LANG==='zh'?'en':'zh');
+});
+// 長按 2 秒開啟設定
+let lpT=null,lpXY=null;
+const stage=$('#stage');
+stage.addEventListener('pointerdown',e=>{lpXY=[e.clientX,e.clientY];clearTimeout(lpT);lpT=setTimeout(()=>{openPanel(true);lpT=null},2000)});
+['pointerup','pointercancel','pointerleave'].forEach(t=>stage.addEventListener(t,()=>{clearTimeout(lpT);lpT=null}));
+stage.addEventListener('pointermove',e=>{if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>12){clearTimeout(lpT);lpT=null}});
+stage.addEventListener('contextmenu',e=>e.preventDefault());
+addEventListener('resize',fitStage);
+
+/* =====================================================================
+   12. 啟動
+   ===================================================================== */
+applyClock();
+alignCycle();
+if(LOCK.lang)LANG=LOCK.lang;else LANG=langAt();
+buildBoard();
+requestAnimationFrame(tickerFrame);
+setInterval(()=>{updateClock();setLang(langAt());render(false)},250);
+setInterval(()=>{if(S.src==='tdx')tdxRefresh(false)},60e3);
+if(S.src==='tdx')tdxRefresh(true);
+if(document.fonts){document.fonts.ready.then(()=>{render(true);TK.w=DOM.track.offsetWidth});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{render(true);if(DOM.track)TK.w=DOM.track.offsetWidth})}
+const hint=$('#hint');
+if(LOCK.nohint||localStorage.getItem('trpids.hinted')){hint.remove()}
+else{setTimeout(()=>{hint.style.opacity=0;try{localStorage.setItem('trpids.hinted','1')}catch(e){}},4000);setTimeout(()=>hint.remove(),5200)}
+</script>
+</body>
+</html>
