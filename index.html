@@ -76,7 +76,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .blk.beige{background:var(--blk-beige)}.ink-beige{color:var(--ink-beige)}
 .blk.gold{background:var(--blk-gold)}.ink-gold{color:var(--ink-gold)}
 .blk.blue{background:var(--blk-blue)}.ink-blue{color:var(--ink-blue)}
-.pbox{position:absolute;background:#F3F5F8;color:#1B2430;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:-2px;line-height:1}
+.pbox{position:absolute;background:#F3F5F8;color:#1B2430;border-radius:14px;display:flex;align-items:center;justify-content:center;font-weight:500;letter-spacing:0;line-height:1}
 .clip{position:absolute;top:0;bottom:0;overflow:hidden}
 .track{position:absolute;left:0;top:0;height:100%;display:flex;align-items:center;white-space:nowrap;font-weight:700;will-change:transform;line-height:1}
 .clock{position:absolute;top:0;bottom:0;display:flex;align-items:center;justify-content:flex-end;color:#EEF2F7}
@@ -155,6 +155,9 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #panel .card .more label>span:first-child{flex-basis:84px}
 #panel .card textarea{margin:4px 0}
 #panel label.top{align-items:flex-start}
+#panel label.blt{align-items:flex-start;margin:0 0 10px}
+#panel label.blt>span{flex:1;font-size:13px;color:#c3cad5;line-height:1.45}
+#panel label.blt small{display:block;color:#8d96a6;font-size:12px}
 #panel label.top>span:first-child{padding-top:6px}
 #panel .empty{color:#8d96a6;font-size:13px;padding:8px 0}
 @media (max-width:520px){#panel .card .ix{display:none}#panel .card .more{margin-left:0}#panel .card .w-dest{flex-basis:100%}#panel{font-size:15px}#panel label>span:first-child{flex-basis:104px}#panel .seg span{padding:5px 10px}#panel nav button{padding:8px 9px}}
@@ -254,7 +257,8 @@ body.idle,body.idle *{cursor:none!important}
             <option value="photo1">照片 1　善化 2 月台 10:03</option>
             <option value="photo2">照片 2　新臺南大廳 10:24</option>
             <option value="photo3">照片 3　新臺南大廳 10:23</option>
-            <option value="photo4">照片 4　新臺南 1B 月台 10:19</option></select>
+            <option value="photo4">照片 4　新臺南 1B 月台 10:19</option>
+            <option value="photo5">照片 5　新臺南 1B 月台 13:52</option></select>
           <button id="btnManClear">全部清除</button>
         </div>
         <p class="note">載入照片場景會一併設定車站、版型、月台和時鐘。</p>
@@ -315,12 +319,18 @@ body.idle,body.idle *{cursor:none!important}
       <label><span>速度</span><input type="number" min="10" max="2000" step="10" data-k="tickSpeed"><span class="unit">px／秒</span></label>
       <label><span>訊息之間空白</span><input type="number" min="0" max="20" step="0.5" data-k="tkGap"><span class="unit">個字寬</span></label>
       <label id="rowManAuto"><span>自動播報</span><input type="checkbox" data-k="manAuto"><span class="note">首列停靠站，以及停駛、開車未定的旅客須知</span></label>
-      <p class="note">跑馬燈一直往左捲、不會停，訊息一則接一則。播放順序：異常通知 → 首列停靠站 → 下面的訊息，每則中文後面接英文。{date} 會換成當天日期。</p>
+      <p class="note">跑馬燈一直往左捲、不會停，訊息一則接一則。播放順序：異常通知 → 首列停靠站 → 自訂訊息 → 內建標語，每則中文後面接英文。{date} 會換成當天日期。</p>
     </section>
     <section>
-      <h2>訊息</h2>
+      <h2>內建標語</h2>
+      <p class="note">中英對照的宣導標語，預設全部播出，取消勾選的就不播。</p>
+      <div id="bltList"></div>
+    </section>
+    <section>
+      <h2>自訂訊息</h2>
+      <p class="note">自己加的訊息排在內建標語前面播出。</p>
       <div id="msgList"></div>
-      <div class="btns"><button id="btnMsgAdd">新增訊息</button><button id="btnMsgDef">加入預設訊息</button></div>
+      <div class="btns"><button id="btnMsgAdd">新增訊息</button></div>
     </section>
   </div>
 
@@ -609,6 +619,9 @@ const SCEN={
     trains:[{no:'1',type:'FORMOSA',dest:'臺北',t:'10:42',plat:'1B',rmk:'',dir:0},
             {no:'103',type:'TC',dest:'潮州',t:'10:58',plat:'1B',st:{k:'delay',d:4},rmk:{zh:'12車廂',en:'12 Cars'},dir:1},
             {no:'3138',type:'LOCAL',dest:'嘉義',t:'11:15',plat:'1B',dir:0}]},
+  photo5:{station:'臺南',mode:'platform',platform:'1B',time:'2026-12-05T13:52',lang:'zh',ticker:null,
+    trains:[{no:'3181',type:'LOCAL',dest:'潮州',t:'12:43',plat:'1B',st:{k:'delay',d:74},rmk:'-',dir:1},
+            {no:'3187',type:'LOCAL',dest:'潮州',t:'13:01',plat:'1B',st:{k:'delay',d:61},rmk:'-',dir:1}]},
 };
 const SCEN_TICKER=[
   '座席，串聯山嵐號或藍皮解憂號，走進花東縱谷、南迴微笑曲線，品味在地旬味餐點與特色甜品，在陽光灑落的風景裡放下忙碌，享受慢活鐵道旅程。',
@@ -666,18 +679,19 @@ function scenToMan(sc){
     return manNew({t:t.t,no:t.no,type:t.type,dest:t.dest,st:t.st?t.st.k:'ok',d:t.st&&t.st.d||5,plat:t.plat||'',
       rmk:o?o.zh:R||'',rmkEn:o?o.en:'',rmkBlank:R===''})});
 }
-// 預設訊息：前 4 則是第一版就有的，後面是安全宣導標語（中英對照）
+// 內建標語（中英對照）：一律播出，使用者只能個別關掉，不必再按按鈕加入。前 4 則是第一版就有的
 const OLD_DEF_MSGS=msgsFromLines(DEF_TICKER,DEF_TICKER_EN);
-const DEF_MSGS=OLD_DEF_MSGS.concat([
+const BUILTIN=OLD_DEF_MSGS.concat([
   ['車站及列車內全面禁止吸菸，包含電子煙。','Smoking, including e-cigarettes, is prohibited in all stations and on trains.'],
   ['請先下後上，上車後請往車廂內移動，不要停留在車門附近。','Please let passengers alight first, then move inside the car and keep the doorway clear.'],
   ['博愛座請優先讓給長者、孕婦、行動不便及有需要的旅客。','Please offer priority seats to the elderly, pregnant women, passengers with reduced mobility and anyone in need.'],
   ['請隨身看管行李，發現無人看管的物品，請立即通知站務人員。','Please keep your belongings with you at all times, and report any unattended items to station staff.'],
   ['搭乘電扶梯請緊握扶手、站穩踏階，請勿在電扶梯上行走或奔跑。','Please hold the handrail on escalators, and do not walk or run.'],
   ['嚴禁攜帶易燃、易爆等危險物品進入車站及搭乘列車。','Flammable, explosive and other dangerous goods are not permitted in stations or on trains.'],
-].map(([zh,en])=>({zh,en,c:'w'})));
+].map(([zh,en])=>({zh,en,c:'w'}))).map((m,i)=>Object.assign(m,{id:['welcome','tour','fraud','market','smoke','alight','priority','bag','escalator','danger'][i]}));
+const BUILTIN_ZH=new Set(BUILTIN.map(m=>m.zh));
 const DEF={ctl:'auto',station:'臺南',mode:'platform',platform:'1B',manPlat:'1B',lobbyFilter:'all',lobbyPlat:'2A',
-  zhSec:8,enSec:8,msgs:DEF_MSGS,tickSpeed:150,tkGap:4,manAuto:true,
+  zhSec:8,enSec:8,msgs:[],msgOff:[],tickSpeed:150,tkGap:4,manAuto:true,
   dotColor:'white',dotLead:90,font:'web',bezel:true,wake:TOUCH,
   src:'sim',scenario:'photo4',tdxAuth:'guest',tdxEvery:3,tdxPos:false,tdxUnknownPlat:'show',
   pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
@@ -688,7 +702,8 @@ function loadLS(){try{const o=JSON.parse(localStorage.getItem(LS_KEY));return o&
 function fromStored(o){
   const n=clone(DEF);for(const k in DEF)if(k in o)n[k]=o[k];
   if(!Array.isArray(o.msgs)&&(typeof o.ticker==='string'||typeof o.tickerEn==='string'))n.msgs=msgsFromLines(o.ticker,o.tickerEn);
-  if(JSON.stringify(n.msgs)===JSON.stringify(OLD_DEF_MSGS))n.msgs=clone(DEF_MSGS); // 沒改過舊版預設訊息的，換成新的預設
+  // 舊版把預設訊息存在清單裡（第一版還沒有英文）：和內建標語同一句的拿掉，改由內建標語播出（有英文）
+  if(Array.isArray(n.msgs)&&!Array.isArray(o.msgOff))n.msgs=n.msgs.filter(m=>!(m&&BUILTIN_ZH.has(String(m.zh||'').trim())));
   return n;
 }
 const RAW=loadLS();
@@ -748,17 +763,24 @@ const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{m
   st:{cx:1420,w:250,fsZh:58,fsEn:44,fsEn2:38},
   stops:{x:1572,w:330,fs:42},
   clip:[0,1662],clock:{x:1690,w:202,h:52},tickFs:56,hdrFsZh:46,hdrFsEn:40,dots:{cx:28,r:9,gap:14}};
-// 月台型（照片 1、4）：班車列較高、跑馬燈列較矮（約為班車列的 0.7 倍），月台方塊與標題列等高
-// 色塊依照片 4 量測（已做透視校正）：高約為班車列的 61%，上留 17%、下留 21%。
-// 有色塊時車次置中（照片 4 的 1 與 103 中心相同）、字較小；沒有色塊時維持靠右與原字級（照片 1）
-const L2P=Object.assign({},L2,{rows:[[95,164],[259,164]],tick:[423,117],hdrH:95,bandTop:{platform:0},
-  box:{x:18,y:6,w:100,h:83,fs:58},time:{x:{platform:70},fs:104},
-  dest:{x:{platform:336},xr:614,fsZh:78,fsEn:60},
-  blk:{x:664,xr:1229,top:28,bottom:35,r:13},
-  no:{xr:884,w:250,fs:88,blk:{cx:868,w:200,fs:76}},
-  type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68,fsPlainMix:50,blk:{cx:1060,w:300,fsZh:62}},
-  st:{cx:1450,w:312,fsZh:76,fsEn:56,fsEn2:48},rmk:{x:1636,w:262,fsZh:62,fsEn:52},
-  clock:{x:1684,w:208,h:54},tickFs:60,dots:{cx:36,r:13,gap:22}});
+// 月台型：依新臺南 1B 月台的照片 5（中文頁，幾乎正面）與照片 4（英文頁）做透視校正後量測。
+// 標題列 100、班車列各 164、跑馬燈列 112；月台方塊幾乎貼齊左上角、和標題列差不多高。
+// 中英文頁的欄位位置不同：中文頁車次靠右在 825、車種中心 1011；英文頁車次靠右在 897、車種中心 1046（照片 4 的「1」「103」都靠右對齊）。
+// 色塊只是畫在車次、車種後面，字的位置跟沒色塊時一樣，上下列自然對齊；色塊裡的車次字較小。
+// 照片 1（善化）的欄位比新臺南偏右一些，可能是不同站或不同版本的設定，這裡以新臺南為準。
+const L2P=Object.assign({},L2,{rows:[[100,164],[264,164]],tick:[428,112],hdrH:100,bandTop:{platform:0},
+  box:{x:8,y:6,w:112,h:88,fs:58},boxGap:24,time:{x:{platform:95},fs:86,stretch:'93%'},
+  dest:{x:{platform:342},xr:645,fsZh:74,fsEn:58},
+  blk:{x:660,xr:1202,top:31,bottom:33,r:13},
+  no:{xr:825,w:250,fs:82,blk:{fs:70,wt:700}},
+  type:{cx:1011,w:300,fsZh:75,fsEn1:37,fsEn2:31,enLs:'.12em',fsPlain:68,fsPlainMix:50,blk:{w:290,fsZh:62}},
+  st:{cx:1400,w:300,fsZh:73,fsEn:54,fsEn2:50},rmk:{x:1598,w:300,fsZh:62,fsEn:55},
+  hdrDestDx:-1,hdrNoDxEn:0,hdrRmkDx:-8,hdrFsEn:59,
+  clip:[0,1632],clock:{x:1635,w:270,h:60,seg:{dw:.76,sw:.2,gap:.12,colW:.9,dotY:[.36,.76],oneFull:true}},tickFs:60,dots:{cx:40,r:13,gap:22},
+  byLang:{en:{dest:{x:{platform:357}},no:{xr:897},type:{cx:1046},st:{cx:1410},rmk:{x:1620},hdrRmkDx:-7}}});
+// 依語言套用版面差異（目前只有月台型的英文頁）
+function LX(L,lang){const o=L.byLang&&L.byLang[lang];if(!o)return L;const n=Object.assign({},L);
+  for(const k in o)n[k]=o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?Object.assign({},L[k],o[k]):o[k];return n}
 const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
 
 /* =====================================================================
@@ -787,7 +809,7 @@ function visible(e,ls,now,cfg){
   if(ls.k==='uncertain')return true;
   return now<ls.eff+cfg.removeSec*1000;
 }
-let TDX={tt:null,ttKey:'',live:{},pos:{},stops:{},stopsBusy:{},alerts:[],alertAt:0,err:null,errSt:0,at:0,busy:false,tok:null,next:0,fails:0};
+let TDX={tt:null,ttKey:'',live:{},pos:{},stops:{},stopsBusy:{},alerts:[],alertAt:0,err:null,errSt:0,at:0,busy:false,tok:null,next:0,fails:0,plat:{},platKey:''};
 // 常見終點站的英文站名（路網表以外的，給手動班表用）
 const EXTRA_EN={'花蓮':'Hualien','宜蘭':'Yilan','羅東':'Luodong','蘇澳':"Su'ao",'蘇澳新':"Su'aoxin",'頭城':'Toucheng','瑞芳':'Ruifang',
   '八堵':'Badu','福隆':'Fulong','玉里':'Yuli','池上':'Chishang','關山':'Guanshan','知本':'Zhiben','內灣':'Neiwan','六家':'Liujia',
@@ -853,7 +875,8 @@ function liveList(now,cfg){
   for(const e of ents){const ls=liveStatus(e,now,cfg);if(visible(e,ls,now,cfg))live.push(Object.assign({},e,{ls}))}
   const bySched=(a,b)=>a.sched-b.sched||(a.no<b.no?-1:1);
   const definite=x=>x.ls.k==='ok'||x.ls.k==='delay';
-  const d=live.filter(definite).sort((a,b)=>a.ls.eff-b.ls.eff||bySched(a,b));
+  // 一律依表定時間排序（誤點不會讓列車往後移）；只有開車未定、停駛的列車不會排在第一列（照片 2：未定的 164 次排在 107 次後面）
+  const d=live.filter(definite).sort(bySched);
   if(d.length){const f=d[0];live=[f].concat(live.filter(x=>x!==f).sort(bySched))}else live.sort(bySched);
   return live;
 }
@@ -887,7 +910,7 @@ function cell(ax,x,w,inner,cls='',st=''){
   return`<div class="c fit a${ax==='c'?'c':ax==='r'?'r':'l'} ${cls}" style="left:${cellBox(ax,x,w)}px;width:${w}px;${st}">${inner}</div>`;
 }
 function span(txt,fs,cls='',style=''){return`<span class="${cls}" style="font-size:${fs}px;${style}">${txt}</span>`}
-function two(lines,fs,cls=''){return`<span class="two ${cls}" style="font-size:${fs}px">${lines.map(l=>`<b>${esc(l)}</b>`).join('')}</span>`}
+function two(lines,fs,cls='',style=''){return`<span class="two ${cls}" style="font-size:${fs}px;${style}">${lines.map(l=>`<b>${esc(l)}</b>`).join('')}</span>`}
 function buildBoard(){
   const cfg=C(),L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz;
   frame.style.width=W+'px';frame.style.height=H+'px';
@@ -917,15 +940,14 @@ function fitStage(){
   const st=frame.parentNode,L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz,vw=st.clientWidth||innerWidth,vh=st.clientHeight||innerHeight,s=Math.min(vw/W,vh/H);
   frame.style.transform=`translate(${(vw-W*s)/2}px,${(vh-H*s)/2}px) scale(${s})`;
 }
-function hdrLabels(cfg,L,lang,blkCol){
-  const zh=lang==='zh',plat=cfg.mode==='platform',fs=zh?L.hdrFsZh:L.hdrFsEn;
-  const timeL=plat?['l',L.box.x+L.box.w+18]:['c',L.time.x[cfg.mode]+(L===LM?92:110)];
-  // 月台型有色塊時車次、車種置中，中文標題也跟著置中在同一條中線上（英文標題的位置依照片 4）
-  const NB=zh&&blkCol&&L.no.blk,TB=zh&&blkCol&&L.type.blk;
-  const items=[[zh?'時間':'Time',...timeL,200],[zh?'開往':'Dest.','l',L.dest.x[cfg.mode]+6,240],
-    NB?['車次','c',NB.cx,220]:[zh?'車次':'No.','r',L.no.xr+(zh?0:20),220],TB?['車種','c',TB.cx,330]:[zh?'車種':'Train Type','c',L.type.cx,330]];
+function hdrLabels(cfg,L0,lang){
+  const L=LX(L0,lang),zh=lang==='zh',plat=cfg.mode==='platform',fs=zh?L.hdrFsZh:L.hdrFsEn;
+  const timeL=plat?['l',L.box.x+L.box.w+(L.boxGap??18)]:['c',L.time.x[cfg.mode]+(L===LM?92:110)];
+  // 「車次」靠右、「車種」置中，和下面各列的車次、車種對齊（照片 4、5）
+  const items=[[zh?'時間':'Time',...timeL,200],[zh?'開往':'Dest.','l',L.dest.x[cfg.mode]+(L.hdrDestDx??6),240],
+    [zh?'車次':'No.','r',L.no.xr+(zh?0:(L.hdrNoDxEn??20)),220],[zh?'車種':'Train Type','c',L.type.cx,330]];
   if(L===LM)items.push([zh?'經由':'Via','c',L.via.cx,160],[zh?'月台':'Plat.','c',L.plat.cx,140],[zh?'狀態':'Status','c',L.st.cx,240],[zh?'停靠站':'Stops','l',L.stops.x,300]);
-  else items.push([zh?'狀態':'Status','c',L.st.cx,260],[zh?'備註':'Rmk.','l',L.rmk.x,240]);
+  else items.push([zh?'狀態':'Status','c',L.st.cx,260],[zh?'備註':'Rmk.','l',L.rmk.x+(L.hdrRmkDx||0),240]);
   return items.map(([t,ax,x,w])=>cell(ax,x,w,span(esc(t),fs,'hl'))).join('');
 }
 function statusHTML(st,lang,fsZh,fsEn,fsEn2,cfg){
@@ -947,25 +969,25 @@ function remarkOf(m,cfg,lang){
 }
 function viaOf(m,lang){const zh=lang==='zh';
   if(m.line==='山')return zh?'山線':'Mountain';if(m.line==='海')return zh?'海線':'Coast';if(m.branch)return zh?'沙崙線':'Shalun Line';return'-'}
-function rowHTML(m,cfg,L,lang,blkCol){ // blkCol：看板上有任何一列有色塊時，沒色塊的列也用同一套車次、車種位置，上下才對得齊
+function rowHTML(m,cfg,L0,lang,blkCol){ // blkCol：看板上有任何一列有色塊時，沒色塊的列也用色塊列的車次、車種字級，上下才一致
   if(!m)return'';
-  const zh=lang==='zh',T=TYPES[m.type]||TYPES.LOCAL,blk=T.blk,isM=L===LM;
+  const L=LX(L0,lang),zh=lang==='zh',T=TYPES[m.type]||TYPES.LOCAL,blk=T.blk,isM=L0===LM;
   let h='';
   if(m.ad){const D=L.dots,d=2*D.r,dl=`animation-delay:-${(Date.now()%1000)/1000}s`; // 兩點與時間同步，換頁重繪也不會錯拍
     h+=`<div class="adots" style="left:${D.cx-D.r}px;width:${d}px;gap:${D.gap}px;--dot:var(--dot-${cfg.dotColor||'white'})"><i style="width:${d}px;height:${d}px;${dl}"></i><i style="width:${d}px;height:${d}px;${dl}"></i></div>`}
   const tx=L.time.x[cfg.mode],dx=L.dest.x[cfg.mode];
-  h+=cell('l',tx,dx-tx-6,span(esc(m.time),L.time.fs,'t-time'));
+  h+=cell('l',tx,dx-tx-6,span(esc(m.time),L.time.fs,'t-time',L.time.stretch?`font-stretch:${L.time.stretch}`:''));
   const destTxt=zh?m.dest:(m.destEn||stEn(m.dest));
   h+=cell('l',dx,L.dest.xr-dx,span(esc(destTxt),zh?L.dest.fsZh:L.dest.fsEn,'t-dest'));
   const B=L.blk,bdy=blk?(B.top-B.bottom)/2:0,bst=bdy?`top:${bdy}px`:'';  // 色塊不在列正中時，字跟著色塊置中
   if(blk)h+=`<div class="blk ${blk}" style="left:${B.x}px;width:${B.xr-B.x}px;top:${B.top}px;bottom:${B.bottom}px;border-radius:${B.r}px"></div>`;
   const ink=blk?'ink-'+blk:'plain';
   const useB=blk||blkCol,NB=useB&&L.no.blk,TB=Object.assign({},L.type,useB&&L.type.blk);
-  h+=NB?cell('c',NB.cx,NB.w,span(esc(m.no),NB.fs,'t-no'),ink,bst):cell('r',L.no.xr,L.no.w,span(esc(m.no),L.no.fs,'t-no'),ink,bst);
-  let ty;
+  h+=cell('r',L.no.xr,L.no.w,span(esc(m.no),NB?NB.fs:L.no.fs,'t-no',NB&&NB.wt?`font-weight:${NB.wt}`:''),ink,bst);
+  let ty;const ls=L.type.enLs?`letter-spacing:${L.type.enLs}`:'';
   if(zh)ty=span(esc(T.zh),Math.round(TB.fsZh*(T.zh.replace(/\d/g,'').length>=4?.86:1)),'t-type');
   else if(!blk)ty=two(T.en,NB?L.type.fsPlainMix:L.type.fsPlain,'t-type');
-  else ty=T.en.length>1?two(T.en,L.type.fsEn2,'t-type t-thin'):span(esc(T.en[0]),L.type.fsEn1,'t-type t-thin');
+  else ty=T.en.length>1?two(T.en,L.type.fsEn2,'t-type t-thin',ls):span(esc(T.en[0]),L.type.fsEn1,'t-type t-thin',ls);
   h+=cell('c',TB.cx,TB.w,ty,ink,bst);
   if(isM){
     h+=cell('c',L.via.cx,L.via.w,span(esc(viaOf(m,lang)),zh?L.via.fsZh:L.via.fsEn,'t-rmk'));
@@ -1007,7 +1029,7 @@ function render(force){
   renderedSig=sig;
   if(src()==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&model[0]&&!TDX.stops[model[0].no])tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
   const blkCol=model.some(m=>(TYPES[m.type]||TYPES.LOCAL).blk);
-  DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG,blkCol);
+  DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
   if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
   DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG,blkCol)});
   fitCells(DOM.scr);
@@ -1019,19 +1041,20 @@ const SEG={'0':[[[0,0],[1,0],[1,1],[0,1],[0,0]]],'1':[[[.5,0],[.5,1]]],'2':[[[0,
  '3':[[[0,0],[1,0],[1,1],[0,1]],[[0,.5],[1,.5]]],'4':[[[0,0],[0,.5],[1,.5]],[[1,0],[1,1]]],'5':[[[1,0],[0,0],[0,.5],[1,.5],[1,1],[0,1]]],
  '6':[[[1,0],[0,0],[0,1],[1,1],[1,.5],[0,.5]]],'7':[[[0,0],[1,0],[1,1]]],'8':[[[0,0],[1,0],[1,1],[0,1],[0,0]],[[0,.5],[1,.5]]],
  '9':[[[1,.5],[0,.5],[0,0],[1,0],[1,1],[0,1]]]};
-function clockSVG(str,h){
-  const sw=h*.135,dw=h*.6,oneW=h*.16,gap=h*.24,colW=h*.34;let x=0,d='',dots='';
+// 月台型（照片 4、5）的時鐘筆畫較粗、冒號兩側較空，「1」佔一個完整數字寬、筆畫在右側（照片 4 冒號後的「1」離冒號很遠）
+function clockSVG(str,h,o={}){
+  const sw=h*(o.sw||.135),dw=h*(o.dw||.6),oneW=o.oneFull?dw:h*.16,gap=h*(o.gap||.24),colW=h*(o.colW||.34),[y1,y2]=o.dotY||[.3,.74];let x=0,d='',dots='';
   for(const ch of str){
-    if(ch===':'){const cx=x+colW/2;dots+=`<circle cx="${cx.toFixed(1)}" cy="${(h*.3).toFixed(1)}" r="${(sw*.62).toFixed(1)}"/><circle cx="${cx.toFixed(1)}" cy="${(h*.74).toFixed(1)}" r="${(sw*.62).toFixed(1)}"/>`;x+=colW+gap;continue}
-    const w=ch==='1'?oneW:dw,ix=x+sw/2,iy=sw/2,iw=Math.max(.01,w-sw),ih=h-sw;
-    for(const pl of SEG[ch]||[])d+='M'+pl.map(([u,v])=>`${(ix+u*iw).toFixed(1)} ${(iy+v*ih).toFixed(1)}`).join('L');
+    if(ch===':'){const cx=x+colW/2;dots+=`<circle cx="${cx.toFixed(1)}" cy="${(h*y1).toFixed(1)}" r="${(sw*.62).toFixed(1)}"/><circle cx="${cx.toFixed(1)}" cy="${(h*y2).toFixed(1)}" r="${(sw*.62).toFixed(1)}"/>`;x+=colW+gap;continue}
+    const w=ch==='1'?oneW:dw,ix=x+sw/2,iy=sw/2,iw=Math.max(.01,w-sw),ih=h-sw,sg=ch==='1'&&o.oneFull?[[[1,0],[1,1]]]:SEG[ch];
+    for(const pl of sg||[])d+='M'+pl.map(([u,v])=>`${(ix+u*iw).toFixed(1)} ${(iy+v*ih).toFixed(1)}`).join('L');
     x+=w+gap;
   }
   x-=gap;
   return`<svg width="${x.toFixed(1)}" height="${h}" viewBox="0 0 ${x.toFixed(1)} ${h}" aria-label="${str}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw.toFixed(1)}" stroke-linejoin="round" stroke-linecap="square"/><g fill="currentColor">${dots}</g></svg>`;
 }
 let clockStr='';
-function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=clockSVG(s,curL().clock.h)}}
+function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=clockSVG(s,curL().clock.h,curL().clock.seg)}}
 
 /* ---------- 跑馬燈 ----------
    作者實地觀察：跑馬燈一直往左捲、不會停。訊息一則接一則串在一起，中間空幾個字。
@@ -1043,7 +1066,7 @@ function enDate(ms){const p=tp(ms);
   return`${['January','February','March','April','May','June','July','August','September','October','November','December'][p.mo-1]} ${p.d}, ${p.y} (${['Sun.','Mon.','Tue.','Wed.','Thu.','Fri.','Sat.'][p.dow]})`}
 const MSG_CLS={w:'',y:'tk-alert',r:'tk-red'};
 function tickerPlan(){
-  const ms=S.msgs.filter(m=>m.zh||m.en),plan=[],auto=src()!=='manual'||S.manAuto;
+  const off=new Set(S.msgOff),ms=S.msgs.filter(m=>m.zh||m.en).concat(BUILTIN.filter(m=>!off.has(m.id))),plan=[],auto=src()!=='manual'||S.manAuto;
   for(let i=0;i<Math.max(ms.length,1);i++){
     if(auto)plan.push({k:'alert'},{k:'stops',l:'zh'},{k:'stops',l:'en'});
     const m=ms[i];if(!m)continue;
@@ -1115,7 +1138,7 @@ function tkMeasure(){for(const it of TK.items)it.w=it.el.offsetWidth;TK.items.fo
 function tickerShow(m){tkClear();tkAppend(m);TK.x=0;TK.cur=0}
 function tickerReset(){
   TK.queue=[];TK.pending=[];tkClear();
-  if(src()==='scenario'){tkAppend({t:SCEN_TICKER[SC().ticker||0]});TK.x=SC().tickx||0}
+  if(src()==='scenario'){if(SC().ticker!=null)tkAppend({t:SCEN_TICKER[SC().ticker]});TK.x=SC().tickx||0}
   else{tkAppend(takeMsg());TK.x=0}
   if(LOCK.tickx!=null)TK.x=LOCK.tickx;
   TK.cur=0;
@@ -1171,13 +1194,15 @@ function mapTdxType(name){
 }
 // 外部資料只留合理的字元（車次：英數；月台：如 2A）
 const cleanNo=v=>String(v==null?'':v).replace(/[^0-9A-Za-z]/g,'').slice(0,6);
-const cleanPlat=v=>/^\d{1,2}[A-Z]?$/.test(String(v||''))?String(v):null;
+// TDX 的 Platform 常是空字串；有值時可能夾雜全形字、空白、「月台」等字樣，先整理成「1A」「2」這種寫法
+const cleanPlat=v=>{const s=String(v==null?'':v).replace(/[０-９Ａ-Ｚａ-ｚ]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).toUpperCase()
+  .replace(/PLATFORM|PLAT\.?|第|號|月台|站台|[\s\-]/g,'').replace(/^0+(?=\d)/,'');return/^\d{1,2}[A-Z]?$/.test(s)?s:null};
 const nm=(o,k)=>o&&o[k]?(typeof o[k]==='object'?(o[k].Zh_tw||o[k].Zh||''):o[k]):'';
 const nmEn=(o,k)=>o&&o[k]&&typeof o[k]==='object'?(o[k].En||''):'';
 const TDX_API='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/';
 const TDX_TOKEN_URL='https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
 const TDX_GUEST_DAY=20,TDX_GUEST_EVERY=30,TDX_ALERT_EVERY=30,TDX_ALERT_EVERY_GUEST=120;
-const KEY_LS='trpids.tdx.key.v1',TOK_LS='trpids.tdx.token.v1',USE_LS='trpids.tdx.usage.v1',TT_LS='trpids.tdx.tt.v1',AL_LS='trpids.tdx.alert.v1';
+const KEY_LS='trpids.tdx.key.v1',TOK_LS='trpids.tdx.token.v1',USE_LS='trpids.tdx.usage.v1',TT_LS='trpids.tdx.tt.v1',AL_LS='trpids.tdx.alert.v1',PL_LS='trpids.tdx.plat.v1';
 // 金鑰：勾「記住」存 localStorage，否則只存 sessionStorage（關掉分頁就清掉）；不寫進一般設定、不放網址
 const CRED={id:'',secret:'',remember:true};
 const credStore=()=>CRED.remember?localStorage:sessionStorage;
@@ -1278,11 +1303,17 @@ function tdxEntries(now){
     if(lv){if(lv.rs===2)base={k:'cancel'};else if(lv.delay>0)base={k:'delay',d:lv.delay}}
     const p=TDX.pos[no],me=ST[C().station],arr=o.arr?hm2ms(o.arr,now):null;
     const pos=p?(p.st===String(me&&me.id)&&(p.s===0||p.s===1)):null; // 有位置資料：只有「在本站進站中／在站上」才亮圓點
-    out.push({id,no,type:o.type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,arr:arr!=null&&arr<=sched?arr:null,pos,term:!!o.arrOnly,plat:lv&&lv.plat||null,cars:TYPES[o.type].cars,
+    out.push({id,no,type:o.type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,arr:arr!=null&&arr<=sched?arr:null,pos,term:!!o.arrOnly,plat:lv&&lv.plat||TDX.plat[no]||null,cars:TYPES[o.type].cars,
       line:lv&&lv.line||'',after:[],base})};
   for(const t of TDX.tt){seen.add(t.no);mk(t.no,t,TDX.live[t.no])}
   for(const no in TDX.live)if(!seen.has(no)){const lv=TDX.live[no];mk(no,lv,lv)}
   return out;
+}
+// 即時看板只列出接下來幾班車，列車開走後就不在裡面了。看過的月台記到當天結束，之後同一班車還在看板上時月台不會變回「-」
+function platRemember(k){
+  if(TDX.platKey!==k){TDX.platKey=k;TDX.plat={};try{const o=JSON.parse(localStorage.getItem(PL_LS));if(o&&o.k===k&&o.p&&typeof o.p==='object')for(const n in o.p){const v=cleanPlat(o.p[n]);if(cleanNo(n)&&v)TDX.plat[cleanNo(n)]=v}}catch(e){}}
+  let ch=false;for(const no in TDX.live){const v=TDX.live[no].plat;if(v&&TDX.plat[no]!==v){TDX.plat[no]=v;ch=true}}
+  if(ch)try{localStorage.setItem(PL_LS,JSON.stringify({k,p:TDX.plat}))}catch(e){}
 }
 // 今日車站時刻表一天只抓一次，存在本機（重新整理頁面也不用再抓）
 function ttCacheGet(k){try{const o=JSON.parse(localStorage.getItem(TT_LS));return o&&o.k===k&&Array.isArray(o.tt)?o.tt:null}catch(e){return null}}
@@ -1300,6 +1331,7 @@ async function tdxRefresh(manual){
       TDX.tt=tt;TDX.ttKey=k;TDX.stops={};TDX.stopsBusy={};
     }
     TDX.live=parseTdxLive(await tdxGet(`StationLiveBoard/Station/${st.id}`));
+    platRemember(k);
     if(key&&S.tdxPos){try{TDX.pos=parseTdxPos(await tdxGet('TrainLiveBoard'))}catch(e){if(e.code==='rate')throw e;TDX.pos={}}}else TDX.pos={};
     // 通阻：金鑰每 30 分鐘、訪客每 2 小時一次（結果存在本機，重新整理頁面不重抓）
     {
@@ -1326,7 +1358,8 @@ function updateTdxStat(){
   if(TDX.busy)el.textContent='更新中…';
   else if(TDX.err==='nokey'){el.textContent='填入 API 金鑰後按「儲存並連線」';el.classList.remove('err')}
   else if(TDX.err){el.textContent='錯誤：'+(TDX_MSG[TDX.err]||TDX.err)+(TDX.errSt?' HTTP '+TDX.errSt:'')+(TDX.tt?'。先沿用上次的資料':'。先用模擬器資料');el.classList.add('err')}
-  else if(TDX.at){el.textContent=`已更新 ${hhmm(TDX.at)}　時刻表 ${TDX.tt?TDX.tt.length:0} 班　即時 ${Object.keys(TDX.live).length} 班　通阻 ${TDX.alerts.length} 則`;el.classList.remove('err')}
+  else if(TDX.at){const lv=Object.values(TDX.live);
+    el.textContent=`已更新 ${hhmm(TDX.at)}　時刻表 ${TDX.tt?TDX.tt.length:0} 班　即時 ${lv.length} 班（有月台 ${lv.filter(x=>x.plat).length} 班）　通阻 ${TDX.alerts.length} 則`;el.classList.remove('err')}
   else{el.textContent='尚未連線';el.classList.remove('err')}
   const b=$('#tdxBudget');if(!b)return;
   if(S.tdxAuth==='key'&&!key){b.textContent='';return}
@@ -1383,6 +1416,7 @@ function syncPanel(){
   syncOpRows(true);
   if(!$('#manList').contains(document.activeElement))manRender();
   if(!$('#msgList').contains(document.activeElement))msgRender();
+  bltRender();
   updateTdxStat();
 }
 const NUMK=new Set(['tdxEvery','zhSec','enSec','tickSpeed','tkGap','dotLead','pDelay','pUncertain','pCancel','cancelRetain','revealMin','removeSec','clockSpeed']);
@@ -1480,7 +1514,7 @@ const manUndoRow=(r,i)=>()=>{S.man.splice(Math.min(i,S.man.length),0,r);manChang
 $('#btnManAdd').onclick=()=>{
   const last=S.man[S.man.length-1],base=last&&/^\d{2}:\d{2}$/.test(last.t)?last.t:hhmm(nowMs());
   const [h,m]=base.split(':').map(Number),t=(h*60+m+(last?10:15))%1440;
-  S.man.push(manNew({t:pad2(Math.floor(t/60))+':'+pad2(t%60),plat:S.mode==='platform'?S.manPlat:'',type:last?last.type:'LOCAL'}));
+  S.man.push(manNew({t:pad2(Math.floor(t/60))+':'+pad2(t%60),plat:last&&last.plat||S.manPlat||'',type:last?last.type:'LOCAL'}));
   manChanged(true);
   const cards=$$('#manList .card');const c=cards[cards.length-1];if(c){c.scrollIntoView({block:'nearest'});$('[data-f=no]',c).focus()}
 };
@@ -1515,7 +1549,7 @@ function msgRender(){
       <span class="btn4"><button class="ib" data-mm="up" title="上移" aria-label="上移">↑</button><button class="ib" data-mm="down" title="下移" aria-label="下移">↓</button><button class="ib" data-mm="del" title="刪除" aria-label="刪除">✕</button></span></div>
     <textarea data-g="zh" rows="2" maxlength="600" spellcheck="false" placeholder="中文">${esc(m.zh)}</textarea>
     <textarea data-g="en" rows="2" maxlength="600" spellcheck="false" placeholder="English，可以留空">${esc(m.en)}</textarea></div>`).join('')
-    :'<p class="empty">沒有訊息。</p>';
+    :'<p class="empty">還沒有自訂訊息。</p>';
 }
 function msgField(ev){
   const el=ev.target,g=el.dataset.g;if(!g)return;const i=+el.closest('.card').dataset.i,m=S.msgs[i];if(!m)return;
@@ -1530,8 +1564,12 @@ $('#msgList').addEventListener('click',ev=>{
   else if(b.dataset.mm==='del'){if((S.msgs[i].zh||S.msgs[i].en)&&!confirm('刪除這則訊息？'))return;S.msgs.splice(i,1)}
   saveLS();TK.queue=[];msgRender();
 });
-$('#btnMsgDef').onclick=()=>{const have=new Set(S.msgs.map(m=>m.zh.trim()));const add=DEF_MSGS.filter(m=>!have.has(m.zh));
-  if(!add.length){alert('預設訊息都已經在清單裡了。');return}S.msgs=S.msgs.concat(clone(add)).slice(0,60);saveLS();TK.queue=[];msgRender()};
+function bltRender(){
+  const el=$('#bltList');if(!el)return;const off=new Set(S.msgOff);
+  el.innerHTML=BUILTIN.map(m=>`<label class="blt"><input type="checkbox" data-b="${m.id}"${off.has(m.id)?'':' checked'}><span>${esc(m.zh)}<small>${esc(m.en)}</small></span></label>`).join('');
+}
+$('#bltList').addEventListener('change',ev=>{const id=ev.target.dataset.b;if(!id)return;
+  S.msgOff=BUILTIN.map(m=>m.id).filter(k=>k===id?!ev.target.checked:S.msgOff.includes(k));saveLS();TK.queue=[]});
 $('#btnMsgAdd').onclick=()=>{if(S.msgs.length>=60)return;S.msgs.push({zh:'',en:'',c:'w'});saveLS();msgRender();const t=$$('#msgList textarea');if(t.length)t[t.length-2].focus()};
 
 /* ---------- 現場操作 ---------- */
@@ -1689,6 +1727,7 @@ function sanitizeS(){
   if(![0,1,2,5,10,30,60,120].includes(S.clockSpeed))S.clockSpeed=1;
   for(const k in DEF)if(typeof DEF[k]==='boolean')S[k]=!!S[k];
   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(S.clockStart)))S.clockStart=DEF.clockStart;
+  S.msgOff=BUILTIN.map(m=>m.id).filter(k=>Array.isArray(S.msgOff)&&S.msgOff.includes(k));
   S.msgs=(Array.isArray(S.msgs)?S.msgs:clone(DEF.msgs)).slice(0,60).filter(m=>m&&typeof m==='object')
     .map(m=>({zh:String(m.zh==null?'':m.zh).slice(0,600),en:String(m.en==null?'':m.en).slice(0,600),c:['w','y','r'].includes(m.c)?m.c:'w'}));
   const seen=new Set();S.man=(Array.isArray(S.man)?S.man:[]).slice(0,40).map(r=>manClean(r,seen));
