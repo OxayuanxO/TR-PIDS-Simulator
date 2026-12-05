@@ -132,23 +132,23 @@ body.idle,body.idle *{cursor:none!important}
 <div id="hint">按 <b>S</b> 或長按畫面 2 秒開啟設定　·　<b>F</b> 全螢幕</div>
 
 <aside id="panel" aria-label="設定">
-  <header><h1>PIDS 設定</h1><button id="btnFull">全螢幕 (F)</button><button id="btnClose">關閉 (S)</button></header>
+  <header><h1>PIDS 設定</h1><button id="btnFull">全螢幕</button><button id="btnClose">關閉</button></header>
 
   <section>
     <h2>顯示</h2>
     <label><span>車站</span><select data-k="station" id="selStation"></select></label>
     <label><span>版型</span><select data-k="mode">
-      <option value="platform">月台型（有月台方塊）</option>
-      <option value="lobby">大廳型（備註顯示月台）</option>
-      <option value="multi">大型多列（推測版型 16:9）</option></select></label>
+      <option value="platform">月台型</option>
+      <option value="lobby">大廳型</option>
+      <option value="multi">大型多列</option></select></label>
     <label id="rowPlat"><span>月台</span><select data-k="platform" id="selPlat"></select></label>
     <label id="rowLobbyF"><span>大廳篩選</span><select data-k="lobbyFilter">
-      <option value="all">全部班次</option><option value="N">北上（順行）</option><option value="S">南下（逆行）</option><option value="plat">指定月台</option></select></label>
+      <option value="all">全部班次</option><option value="N">北上</option><option value="S">南下</option><option value="plat">指定月台</option></select></label>
     <label id="rowLobbyP"><span>指定月台</span><select data-k="lobbyPlat" id="selLobbyPlat"></select></label>
     <label><span>排序規則</span><select data-k="sort">
-      <option value="photo">首列＝下一班確定開車，其餘依表定（依照片推論）</option>
-      <option value="sched">單純依表定時間</option>
-      <option value="abnLast">依預計開車，異常班次排最後</option></select></label>
+      <option value="photo">下一班確定開車的列車排第一</option>
+      <option value="sched">依表定時間</option>
+      <option value="abnLast">依預計時間，異常班次排最後</option></select></label>
   </section>
 
   <section>
@@ -162,42 +162,40 @@ body.idle,body.idle *{cursor:none!important}
   <section>
     <h2>跑馬燈</h2>
     <label><span>捲動方式</span><select data-k="tickMode">
-      <option value="hold">開頭停留後捲動（依照片推論）</option><option value="flow">連續捲動</option></select></label>
-    <label><span>速度（px/秒）</span><input type="number" min="20" max="600" step="10" data-k="tickSpeed"></label>
+      <option value="hold">開頭停留後捲動</option><option value="flow">連續捲動</option></select></label>
+    <label><span>速度 px/秒</span><input type="number" min="20" max="600" step="10" data-k="tickSpeed"></label>
     <label><span>首列停靠站</span><input type="checkbox" data-k="tkStops"><span class="note" style="flex:1">第一列列車的沿途停靠站</span></label>
     <label><span>異常／通阻訊息</span><input type="checkbox" data-k="tkAlerts"><span class="note" style="flex:1">模擬器異常或 TDX 營運通阻</span></label>
     <label><span>異常訊息顏色</span><select data-k="alertColor"><option value="yellow">黃色</option><option value="white">白色</option></select></label>
     <label><span>英文訊息</span><input type="checkbox" data-k="tkEn"><span class="note" style="flex:1">每則中文之後接英文</span></label>
-    <p class="sub">中文訊息（一行一則；{date}＝民國日期，例：115年12月5日（六））</p>
+    <p class="sub">中文訊息：一行一則，{date} 會換成民國日期</p>
     <textarea data-k="ticker" spellcheck="false"></textarea>
-    <p class="sub">英文訊息（一行一則，接在同一行數的中文訊息後面；{date}＝英文日期）</p>
+    <p class="sub">英文訊息：一行一則，接在同一行的中文訊息後面，{date} 會換成英文日期</p>
     <textarea data-k="tickerEn" spellcheck="false"></textarea>
   </section>
 
   <section>
     <h2>外觀</h2>
-    <label><span>方向色（北藍南綠）</span><select data-k="dirColor">
-      <option value="off">關閉（照片未見）</option><option value="bar">列左側色條</option><option value="underline">目的地底線</option></select></label>
-    <label><span>對號列車色塊</span><select data-k="purple">
-      <option value="photo">藍紫（依照片 2 校色）</option><option value="official">紫（依官方「紫色」說法）</option></select></label>
+    <label><span>方向色</span><select data-k="dirColor">
+      <option value="off">關閉</option><option value="bar">北藍南綠色條</option><option value="underline">北藍南綠底線</option></select></label>
     <label><span>進站圓點</span><input type="checkbox" data-k="aDots"><span class="note" style="flex:1">列車接近、停靠時，列首上下兩點交替閃爍</span></label>
     <label><span>圓點顏色</span><select data-k="dotColor"><option value="white">白</option><option value="yellow">黃</option><option value="green">綠</option><option value="red">紅</option></select></label>
     <label><span>字型</span><select data-k="font">
-      <option value="web">Noto Sans TC／Noto Sans（網頁字型）</option>
-      <option value="sys">微軟正黑體／Segoe UI（裝置有安裝時）</option></select></label>
+      <option value="web">Noto Sans TC／Noto Sans</option>
+      <option value="sys">微軟正黑體／Segoe UI</option></select></label>
     <label><span>顯示外框</span><input type="checkbox" data-k="bezel"></label>
   </section>
 
   <section>
     <h2>資料來源</h2>
     <label><span>來源</span><select data-k="src">
-      <option value="sim">內建模擬器</option><option value="tdx">TDX 真實資料（經 Worker 代理）</option><option value="scenario">照片情境重現</option></select></label>
+      <option value="sim">內建模擬器</option><option value="tdx">TDX 即時資料</option><option value="scenario">照片情境重現</option></select></label>
     <div id="grpScen">
       <label><span>情境</span><select data-k="scenario">
-        <option value="photo1">照片1 善化 2 月台 10:03（英）</option>
-        <option value="photo2">照片2 新台南大廳 10:24（中）</option>
-        <option value="photo3">照片3 新台南大廳 10:23（中）</option>
-        <option value="photo4">照片4 新台南 1B 月台 10:19（英）</option></select></label>
+        <option value="photo1">照片 1　善化 2 月台 10:03</option>
+        <option value="photo2">照片 2　新台南大廳 10:24</option>
+        <option value="photo3">照片 3　新台南大廳 10:23</option>
+        <option value="photo4">照片 4　新台南 1B 月台 10:19</option></select></label>
     </div>
     <div id="grpTdx">
       <label><span>Worker 網址</span><input type="text" data-k="proxy" placeholder="https://tr-pids-proxy.xxx.workers.dev"></label>
@@ -214,20 +212,20 @@ body.idle,body.idle *{cursor:none!important}
     <label><span>開車未定機率 %</span><input type="number" min="0" max="100" step="0.1" data-k="pUncertain"></label>
     <label><span>停駛機率 %</span><input type="number" min="0" max="100" step="0.1" data-k="pCancel"></label>
     <label><span>觀光列車</span><input type="checkbox" data-k="tour"></label>
-    <label><span>停駛保留（分）</span><input type="number" min="0" max="600" step="5" data-k="cancelRetain"></label>
-    <label><span>誤點提前顯示（分）</span><input type="number" min="0" max="240" step="5" data-k="revealMin"></label>
+    <label><span>停駛保留分鐘</span><input type="number" min="0" max="600" step="5" data-k="cancelRetain"></label>
+    <label><span>誤點提前顯示分鐘</span><input type="number" min="0" max="240" step="5" data-k="revealMin"></label>
     <div class="btns">
       <button data-act="uncertain">首列→開車未定</button>
       <button data-act="cancel">首列→停駛</button>
       <button data-act="delay5">首列誤點 +5 分</button>
-      <button data-act="approach">首列進站（看圓點）</button>
-      <button data-act="disrupt">全線中斷（照片1情境）</button>
+      <button data-act="approach">首列進站</button>
+      <button data-act="disrupt">全線中斷</button>
       <button data-act="clear">清除異常</button>
     </div>
   </section>
 
   <section>
-    <h2>模擬時鐘（一律臺灣時間 Asia/Taipei）</h2>
+    <h2>時鐘</h2>
     <label><span>時鐘</span><select data-k="clockMode"><option value="real">即時</option><option value="custom">自訂起始時間</option></select></label>
     <label id="rowClkStart"><span>起始時間</span><input type="datetime-local" data-k="clockStart"></label>
     <label id="rowClkSpeed"><span>倍速</span><select data-k="clockSpeed"><option value="1">1×</option><option value="5">5×</option><option value="30">30×</option><option value="120">120×</option></select></label>
@@ -526,7 +524,7 @@ const DEF_TICKER_EN=[
 const TOUCH=matchMedia('(pointer:coarse)').matches;
 const DEF={station:'臺南',mode:'platform',platform:'1B',lobbyFilter:'all',lobbyPlat:'2A',sort:'photo',
   zhSec:8,enSec:8,fx:'cut',ticker:DEF_TICKER,tickSpeed:150,
-  dirColor:'off',purple:'photo',aDots:true,dotColor:'white',font:'web',bezel:true,wake:TOUCH,
+  dirColor:'off',aDots:true,dotColor:'white',font:'web',bezel:true,wake:TOUCH,
   tickMode:'hold',tkStops:true,tkAlerts:true,alertColor:'yellow',tkEn:true,tickerEn:DEF_TICKER_EN,
   src:'sim',scenario:'photo4',proxy:'',tdxUnknownPlat:'show',
   pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
@@ -537,7 +535,7 @@ function saveLS(){try{const o={};for(const k in DEF)o[k]=S[k];localStorage.setIt
 // 網址參數（僅本次有效，方便截圖比對）：?scenario=photo2&lang=zh&freeze=1&mode=lobby&time=10:24
 const URLP=new URLSearchParams(location.search);
 const LOCK={lang:URLP.get('lang'),freeze:URLP.has('freeze'),tickx:URLP.has('tickx')?Number(URLP.get('tickx')):null,nohint:URLP.has('nohint')};
-for(const k of ['station','mode','platform','src','scenario','lobbyFilter','lobbyPlat','dirColor','purple','sort','font'])if(URLP.has(k))S[k]=URLP.get(k);
+for(const k of ['station','mode','platform','src','scenario','lobbyFilter','lobbyPlat','dirColor','sort','font'])if(URLP.has(k))S[k]=URLP.get(k);
 if(URLP.has('scenario'))S.src='scenario';
 if(URLP.has('time')){const v=URLP.get('time');S.clockMode='custom';S.clockStart=v.length<=5?dateKey(Date.now())+'T'+v:v}
 if(URLP.has('bezel'))S.bezel=URLP.get('bezel')!=='0';
@@ -692,8 +690,6 @@ function buildBoard(){
 }
 function applyStyleVars(){
   const r=document.documentElement.style;
-  if(S.purple==='official'){r.setProperty('--blk-purple','#8B5CF0');r.setProperty('--ink-purple','#140B33')}
-  else{r.setProperty('--blk-purple','#5A66EA');r.setProperty('--ink-purple','#0F1438')}
   r.setProperty('--tk-alert',S.alertColor==='white'?'#F4F7FB':'#FFD94A');
   r.setProperty('--ff',S.font==='sys'?'"Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans","Noto Sans TC",sans-serif':'"Noto Sans","Noto Sans TC",sans-serif');
 }
@@ -1014,7 +1010,7 @@ async function tdxRefresh(full){
 }
 function updateTdxStat(){
   const el=$('#tdxStat');if(!el)return;
-  if(TDX.err){el.textContent='錯誤：'+TDX.err+'（目前改用模擬器資料）';el.classList.add('err')}
+  if(TDX.err){el.textContent='錯誤：'+TDX.err+'，目前改用模擬器資料';el.classList.add('err')}
   else if(TDX.at){el.textContent=`已更新 ${hhmm(TDX.at)}　時刻表 ${TDX.tt?TDX.tt.length:0} 班　即時 ${Object.keys(TDX.live).length} 班　通阻 ${TDX.alerts.length} 則`;el.classList.remove('err')}
 }
 
@@ -1024,7 +1020,7 @@ function updateTdxStat(){
 const panel=$('#panel');
 function fillSelect(sel,opts,val){sel.innerHTML=opts.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join('');sel.value=val}
 function syncPanel(){
-  fillSelect($('#selStation'),SELECTABLE.map(n=>[n,n==='臺南'?'臺南（新台南地下站）Tainan':n==='南港'?'南港（新系統示範站）Nangang':`${n} ${ST[n].en}`]),S.station);
+  fillSelect($('#selStation'),SELECTABLE.map(n=>[n,`${n} ${ST[n].en}`]),S.station);
   const P=platsOf(S.station);if(!P.includes(S.platform))S.platform=P[P.length>1?1:0];if(!P.includes(S.lobbyPlat))S.lobbyPlat=P[0];
   fillSelect($('#selPlat'),P.map(p=>[p,p+' 月台']),S.platform);
   fillSelect($('#selLobbyPlat'),P.map(p=>[p,p+' 月台']),S.lobbyPlat);
@@ -1048,7 +1044,7 @@ panel.addEventListener('change',ev=>{
   if(['src','scenario','clockMode','clockStart','clockSpeed'].includes(k))applyClock();
   if(k==='src'||k==='scenario')alignCycle();
   if(['station','mode','platform','src','scenario','bezel','lobbyFilter'].includes(k)){if(k==='src'||k==='scenario'){TK.cur=-1}buildBoard()}
-  if(['purple','font'].includes(k)){applyStyleVars();setTimeout(()=>render(true),60)}
+  if(k==='font'){applyStyleVars();setTimeout(()=>render(true),60)}
   if(['ticker','tickerEn','tickMode','tkStops','tkAlerts','tkEn'].includes(k))TK.cur=-1;
   if(k==='alertColor')applyStyleVars();
   if(k==='wake')keepAwake();
@@ -1090,13 +1086,13 @@ function deviceNotes(){
   $('#noteFs').textContent=STANDALONE?'已從主畫面開啟，沒有瀏覽器網址列。'
     :!FS_OK?(ios?'這台裝置的 Safari 不支援網頁全螢幕：按分享 →「加入主畫面」，之後從主畫面圖示開啟就沒有網址列。'
                 :'這個瀏覽器不支援網頁全螢幕，可以用瀏覽器選單的「加到主畫面／安裝應用程式」。')
-    :TOUCH?'按上面的「全螢幕」隱藏網址列（Android 會順便鎖成橫向）；也可以用瀏覽器選單「加到主畫面」，之後從圖示開啟直接全螢幕。'
+    :TOUCH?'按上面的「全螢幕」隱藏網址列，或用瀏覽器選單「加到主畫面」，之後從圖示開啟直接全螢幕。'
     :'按 F 或上面的「全螢幕」進入全螢幕。';
 }
 // 螢幕常亮（Screen Wake Lock）：當看板掛著時不讓手機、平板自動熄螢幕
 let WL=null,WL_ERR='';
 function wakeStat(){const el=$('#wakeStat');if(!el)return;
-  el.textContent=!('wakeLock' in navigator)?(isSecureContext?'這個瀏覽器不支援':'要用 https 網址開啟才能用'):!S.wake?'':WL&&!WL.released?'常亮中':WL_ERR?'瀏覽器拒絕了（省電模式時可能無法使用）':'點一下畫面後啟用'}
+  el.textContent=!('wakeLock' in navigator)?(isSecureContext?'這個瀏覽器不支援':'要用 https 網址開啟才能用'):!S.wake?'':WL&&!WL.released?'常亮中':WL_ERR?'瀏覽器不允許，省電模式下可能無法使用':'點一下畫面後啟用'}
 async function keepAwake(){
   if(!('wakeLock' in navigator)){wakeStat();return}
   if(!S.wake||document.visibilityState!=='visible'){if(WL&&!S.wake){WL.release().catch(()=>{});WL=null}wakeStat();return}
