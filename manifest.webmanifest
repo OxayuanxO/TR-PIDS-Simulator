@@ -1,0 +1,16 @@
+{
+  "name": "臺鐵新一代車站列車資訊顯示器（PIDS）模擬",
+  "short_name": "臺鐵PIDS",
+  "description": "臺鐵 2026 年新式黑灰底長條型列車資訊顯示器的網頁重現（愛好者作品，與臺灣鐵路公司無關）",
+  "lang": "zh-Hant-TW",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#000000",
+  "theme_color": "#000000",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}

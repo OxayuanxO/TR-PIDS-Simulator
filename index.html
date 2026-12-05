@@ -4,6 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="臺鐵PIDS">
+<script>/* 加入主畫面用的圖示與 manifest：只在網站上載入（file:// 開啟時瀏覽器會擋 manifest） */
+if(/^https?:$/.test(location.protocol))for(const[r,h]of[['manifest','manifest.webmanifest'],['icon','icon-192.png'],['apple-touch-icon','apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;document.head.appendChild(l)}</script>
 <title>臺鐵新一代車站列車資訊顯示器（PIDS）模擬</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +39,7 @@
 *{box-sizing:border-box}
 html,body{margin:0;height:100%;background:#000;overflow:hidden}
 body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-#stage{position:fixed;inset:0;background:#000;touch-action:manipulation}
+#stage{position:fixed;top:env(safe-area-inset-top,0px);right:env(safe-area-inset-right,0px);bottom:env(safe-area-inset-bottom,0px);left:env(safe-area-inset-left,0px);background:#000;touch-action:manipulation}
 #frame{position:absolute;left:0;top:0;transform-origin:0 0}
 .bezel{position:absolute;left:0;top:0;background:var(--bezel);border-radius:7px;
   box-shadow:inset 0 0 0 1px #25272c,inset 0 0 0 3px #0a0b0d,inset 0 0 0 4px #17181b}
@@ -94,7 +100,8 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 /* ============================ 設定面板 ============================ */
 #panel{position:fixed;top:0;right:0;bottom:0;width:min(440px,100vw);background:#121418;color:#e8ebf0;
   font:14px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans TC","Microsoft JhengHei",sans-serif;
-  overflow:auto;z-index:20;display:none;box-shadow:-8px 0 30px rgba(0,0,0,.6);-webkit-user-select:text;user-select:text;padding-bottom:40px}
+  overflow:auto;z-index:20;display:none;box-shadow:-8px 0 30px rgba(0,0,0,.6);-webkit-user-select:text;user-select:text;
+  padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) calc(40px + env(safe-area-inset-bottom,0px)) 0;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
 #panel.open{display:block}
 #panel header{position:sticky;top:0;background:#111317;padding:12px 16px;display:flex;align-items:center;gap:8px;border-bottom:1px solid #2a2e36;z-index:2}
 #panel header h1{font-size:16px;margin:0;flex:1}
@@ -227,8 +234,14 @@ body.idle,body.idle *{cursor:none!important}
   </section>
 
   <section>
+    <h2>手機／平板</h2>
+    <label><span>螢幕保持常亮</span><input type="checkbox" data-k="wake"><span class="note" style="flex:1" id="wakeStat"></span></label>
+    <p class="note" id="noteFs"></p>
+  </section>
+
+  <section>
     <div class="btns"><button id="btnReset">重設為預設值</button></div>
-    <p class="note">快捷鍵：S 設定　F 全螢幕　L 立即切換中英　Esc 關閉面板。設定自動存於本機 localStorage。</p>
+    <p class="note">快捷鍵：S 設定　F 全螢幕　L 立即切換中英　Esc 關閉面板。手機、平板：長按畫面 2 秒開設定。設定自動存於本機 localStorage。</p>
   </section>
 </aside>
 
@@ -510,9 +523,10 @@ const DEF_TICKER_EN=[
   'Beware of investment scams promising high returns with no risk. If in doubt, call the 165 Anti-Fraud Hotline.',
   'The Railway Culture Market will be held at the station front plaza on {date}. Admission is free. Everyone is welcome.',
 ].join('\n');
+const TOUCH=matchMedia('(pointer:coarse)').matches;
 const DEF={station:'臺南',mode:'platform',platform:'1B',lobbyFilter:'all',lobbyPlat:'2A',sort:'photo',
   zhSec:8,enSec:8,fx:'cut',ticker:DEF_TICKER,tickSpeed:150,
-  dirColor:'off',purple:'photo',aDots:true,dotColor:'white',font:'web',bezel:true,
+  dirColor:'off',purple:'photo',aDots:true,dotColor:'white',font:'web',bezel:true,wake:TOUCH,
   tickMode:'hold',tkStops:true,tkAlerts:true,alertColor:'yellow',tkEn:true,tickerEn:DEF_TICKER_EN,
   src:'sim',scenario:'photo4',proxy:'',tdxUnknownPlat:'show',
   pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
@@ -684,7 +698,7 @@ function applyStyleVars(){
   r.setProperty('--ff',S.font==='sys'?'"Segoe UI","Microsoft JhengHei UI","Microsoft JhengHei","Noto Sans","Noto Sans TC",sans-serif':'"Noto Sans","Noto Sans TC",sans-serif');
 }
 function fitStage(){
-  const L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz,vw=innerWidth,vh=innerHeight,s=Math.min(vw/W,vh/H);
+  const st=frame.parentNode,L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz,vw=st.clientWidth||innerWidth,vh=st.clientHeight||innerHeight,s=Math.min(vw/W,vh/H);
   frame.style.transform=`translate(${(vw-W*s)/2}px,${(vh-H*s)/2}px) scale(${s})`;
 }
 function hdrLabels(cfg,L,lang){
@@ -1037,6 +1051,7 @@ panel.addEventListener('change',ev=>{
   if(['purple','font'].includes(k)){applyStyleVars();setTimeout(()=>render(true),60)}
   if(['ticker','tickerEn','tickMode','tkStops','tkAlerts','tkEn'].includes(k))TK.cur=-1;
   if(k==='alertColor')applyStyleVars();
+  if(k==='wake')keepAwake();
   if(['src','proxy','station'].includes(k)&&S.src==='tdx'){TDX.tt=null;tdxRefresh(true)}
   syncPanel();render(true);
 });
@@ -1053,13 +1068,44 @@ panel.addEventListener('click',ev=>{
   }
   render(true);
 });
-function openPanel(o){panel.classList.toggle('open',o);if(o)syncPanel()}
+function openPanel(o){panel.classList.toggle('open',o);if(o){syncPanel();deviceNotes();wakeStat()}}
 $('#btnClose').onclick=()=>openPanel(false);
-$('#btnFull').onclick=()=>toggleFull();
+$('#btnFull').onclick=()=>{if(FS_OK&&!(document.fullscreenElement||document.webkitFullscreenElement))openPanel(false);toggleFull()};
 $('#btnTdx').onclick=()=>tdxRefresh(true);
 $('#btnReset').onclick=()=>{if(!confirm('確定要把所有設定重設為預設值？'))return;S=Object.assign({},DEF);saveLS();applyClock();for(const d in DAY_CACHE)delete DAY_CACHE[d];TK.cur=-1;buildBoard();syncPanel()};
-function toggleFull(){const d=document;if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d)}
-  else{const e=d.documentElement;(e.requestFullscreen||e.webkitRequestFullscreen).call(e)}}
+// 全螢幕：iPhone 的 Safari 不支援網頁全螢幕，改提示「加入主畫面」
+const FS_OK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
+const STANDALONE=!!(navigator.standalone||matchMedia('(display-mode: standalone),(display-mode: fullscreen)').matches);
+function toggleFull(){const d=document;
+  try{if(d.fullscreenElement||d.webkitFullscreenElement){(d.exitFullscreen||d.webkitExitFullscreen).call(d);return}
+    if(!FS_OK){openPanel(true);$('#noteFs').scrollIntoView({block:'center'});return}
+    const e=d.documentElement,r=(e.requestFullscreen||e.webkitRequestFullscreen).call(e);
+    // 手機進全螢幕後順便鎖橫向（Android Chrome 支援；不支援就算了）
+    const lock=()=>{if(TOUCH&&screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{})};
+    if(r&&r.then)r.then(lock,()=>{});else lock();
+  }catch(err){}}
+function deviceNotes(){
+  $('#btnFull').classList.toggle('hide',STANDALONE);
+  const ios=/iP(hone|od|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  $('#noteFs').textContent=STANDALONE?'已從主畫面開啟，沒有瀏覽器網址列。'
+    :!FS_OK?(ios?'這台裝置的 Safari 不支援網頁全螢幕：按分享 →「加入主畫面」，之後從主畫面圖示開啟就沒有網址列。'
+                :'這個瀏覽器不支援網頁全螢幕，可以用瀏覽器選單的「加到主畫面／安裝應用程式」。')
+    :TOUCH?'按上面的「全螢幕」隱藏網址列（Android 會順便鎖成橫向）；也可以用瀏覽器選單「加到主畫面」，之後從圖示開啟直接全螢幕。'
+    :'按 F 或上面的「全螢幕」進入全螢幕。';
+}
+// 螢幕常亮（Screen Wake Lock）：當看板掛著時不讓手機、平板自動熄螢幕
+let WL=null,WL_ERR='';
+function wakeStat(){const el=$('#wakeStat');if(!el)return;
+  el.textContent=!('wakeLock' in navigator)?(isSecureContext?'這個瀏覽器不支援':'要用 https 網址開啟才能用'):!S.wake?'':WL&&!WL.released?'常亮中':WL_ERR?'瀏覽器拒絕了（省電模式時可能無法使用）':'點一下畫面後啟用'}
+async function keepAwake(){
+  if(!('wakeLock' in navigator)){wakeStat();return}
+  if(!S.wake||document.visibilityState!=='visible'){if(WL&&!S.wake){WL.release().catch(()=>{});WL=null}wakeStat();return}
+  if(WL&&!WL.released){wakeStat();return}
+  try{WL=await navigator.wakeLock.request('screen');WL_ERR='';WL.addEventListener('release',wakeStat)}catch(err){WL=null;if(navigator.userActivation?.hasBeenActive!==false)WL_ERR=err.name}
+  wakeStat();
+}
+document.addEventListener('visibilitychange',keepAwake);
+addEventListener('pointerdown',()=>{if(S.wake&&!(WL&&!WL.released))keepAwake()},true);
 document.addEventListener('keydown',ev=>{
   const tag=(ev.target.tagName||'').toLowerCase();if(['input','textarea','select'].includes(tag))return;
   if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
@@ -1077,6 +1123,7 @@ stage.addEventListener('pointerdown',e=>{lpXY=[e.clientX,e.clientY];clearTimeout
 stage.addEventListener('pointermove',e=>{if(lpT&&lpXY&&Math.hypot(e.clientX-lpXY[0],e.clientY-lpXY[1])>12){clearTimeout(lpT);lpT=null}});
 stage.addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('resize',fitStage);
+addEventListener('orientationchange',()=>setTimeout(fitStage,300));  // iOS 轉向後尺寸會晚一點才更新
 
 /* =====================================================================
    12. 啟動
@@ -1089,9 +1136,10 @@ requestAnimationFrame(tickerFrame);
 setInterval(()=>{updateClock();setLang(langAt());render(false)},250);
 setInterval(()=>{if(S.src==='tdx')tdxRefresh(false)},30e3);
 if(S.src==='tdx')tdxRefresh(true);
+keepAwake();
 if(document.fonts){document.fonts.ready.then(()=>{render(true);TK.w=DOM.track.offsetWidth});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{render(true);if(DOM.track)TK.w=DOM.track.offsetWidth})}
 const hint=$('#hint');
-if(matchMedia('(pointer:coarse)').matches)hint.innerHTML='長按畫面 2 秒開啟設定'+(innerHeight>innerWidth?'　·　手機橫放看板更大':'');
+if(TOUCH)hint.innerHTML='長按畫面 2 秒開啟設定'+(innerHeight>innerWidth?'　·　手機橫放看板更大':'');
 // 滑鼠閒置 3 秒隱藏游標（當成看板掛著時比較乾淨）
 let idleT=null;
 function poke(){document.body.classList.remove('idle');clearTimeout(idleT);idleT=setTimeout(()=>{if(!panel.classList.contains('open'))document.body.classList.add('idle')},3000)}
