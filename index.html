@@ -135,6 +135,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #panel .stat{font-size:12px;color:#9ad19a;word-break:break-all}
 #panel .stat.err{color:#ff8b8b}
 #panel .hide{display:none!important}
+#panel .vh{visibility:hidden}
 /* 手動班表、跑馬燈訊息的卡片 */
 #panel .card{background:#181b21;border:1px solid #2b3039;border-radius:8px;padding:6px 8px;margin:0 0 8px}
 #panel .card.off{opacity:.5}
@@ -312,16 +313,14 @@ body.idle,body.idle *{cursor:none!important}
     <section>
       <h2>捲動</h2>
       <label><span>速度</span><input type="number" min="10" max="2000" step="10" data-k="tickSpeed"><span class="unit">px／秒</span></label>
-      <label><span>開頭停留</span><input type="number" min="0" max="60" step="0.5" data-k="tkHold1"><span class="unit">秒</span></label>
-      <label><span>捲到結尾停留</span><input type="number" min="0" max="60" step="0.5" data-k="tkHold2"><span class="unit">秒</span></label>
-      <label><span>不用捲的短訊息</span><input type="number" min="0" max="120" step="0.5" data-k="tkHoldShort"><span class="unit">秒</span></label>
+      <label><span>訊息之間空白</span><input type="number" min="0" max="20" step="0.5" data-k="tkGap"><span class="unit">個字寬</span></label>
       <label id="rowManAuto"><span>自動播報</span><input type="checkbox" data-k="manAuto"><span class="note">首列停靠站，以及停駛、開車未定的旅客須知</span></label>
-      <p class="note">每則訊息從左邊開頭出現，停一下再往左捲到結尾。播放順序：異常通知 → 首列停靠站 → 下面的訊息，每則中文後面接英文。{date} 會換成當天日期。</p>
+      <p class="note">跑馬燈一直往左捲、不會停，訊息一則接一則。播放順序：異常通知 → 首列停靠站 → 下面的訊息，每則中文後面接英文。{date} 會換成當天日期。</p>
     </section>
     <section>
       <h2>訊息</h2>
       <div id="msgList"></div>
-      <div class="btns"><button id="btnMsgAdd">新增訊息</button></div>
+      <div class="btns"><button id="btnMsgAdd">新增訊息</button><button id="btnMsgDef">加入預設訊息</button></div>
     </section>
   </div>
 
@@ -667,8 +666,18 @@ function scenToMan(sc){
     return manNew({t:t.t,no:t.no,type:t.type,dest:t.dest,st:t.st?t.st.k:'ok',d:t.st&&t.st.d||5,plat:t.plat||'',
       rmk:o?o.zh:R||'',rmkEn:o?o.en:'',rmkBlank:R===''})});
 }
+// 預設訊息：前 4 則是第一版就有的，後面是安全宣導標語（中英對照）
+const OLD_DEF_MSGS=msgsFromLines(DEF_TICKER,DEF_TICKER_EN);
+const DEF_MSGS=OLD_DEF_MSGS.concat([
+  ['車站及列車內全面禁止吸菸，包含電子煙。','Smoking, including e-cigarettes, is prohibited in all stations and on trains.'],
+  ['請先下後上，上車後請往車廂內移動，不要停留在車門附近。','Please let passengers alight first, then move inside the car and keep the doorway clear.'],
+  ['博愛座請優先讓給長者、孕婦、行動不便及有需要的旅客。','Please offer priority seats to the elderly, pregnant women, passengers with reduced mobility and anyone in need.'],
+  ['請隨身看管行李，發現無人看管的物品，請立即通知站務人員。','Please keep your belongings with you at all times, and report any unattended items to station staff.'],
+  ['搭乘電扶梯請緊握扶手、站穩踏階，請勿在電扶梯上行走或奔跑。','Please hold the handrail on escalators, and do not walk or run.'],
+  ['嚴禁攜帶易燃、易爆等危險物品進入車站及搭乘列車。','Flammable, explosive and other dangerous goods are not permitted in stations or on trains.'],
+].map(([zh,en])=>({zh,en,c:'w'})));
 const DEF={ctl:'auto',station:'臺南',mode:'platform',platform:'1B',manPlat:'1B',lobbyFilter:'all',lobbyPlat:'2A',
-  zhSec:8,enSec:8,msgs:msgsFromLines(DEF_TICKER,DEF_TICKER_EN),tickSpeed:150,tkHold1:3,tkHold2:2,tkHoldShort:6,manAuto:true,
+  zhSec:8,enSec:8,msgs:DEF_MSGS,tickSpeed:150,tkGap:4,manAuto:true,
   dotColor:'white',dotLead:90,font:'web',bezel:true,wake:TOUCH,
   src:'sim',scenario:'photo4',tdxAuth:'guest',tdxEvery:3,tdxPos:false,tdxUnknownPlat:'show',
   pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
@@ -679,6 +688,7 @@ function loadLS(){try{const o=JSON.parse(localStorage.getItem(LS_KEY));return o&
 function fromStored(o){
   const n=clone(DEF);for(const k in DEF)if(k in o)n[k]=o[k];
   if(!Array.isArray(o.msgs)&&(typeof o.ticker==='string'||typeof o.tickerEn==='string'))n.msgs=msgsFromLines(o.ticker,o.tickerEn);
+  if(JSON.stringify(n.msgs)===JSON.stringify(OLD_DEF_MSGS))n.msgs=clone(DEF_MSGS); // 沒改過舊版預設訊息的，換成新的預設
   return n;
 }
 const RAW=loadLS();
@@ -746,7 +756,7 @@ const L2P=Object.assign({},L2,{rows:[[95,164],[259,164]],tick:[423,117],hdrH:95,
   dest:{x:{platform:336},xr:614,fsZh:78,fsEn:60},
   blk:{x:664,xr:1229,top:28,bottom:35,r:13},
   no:{xr:884,w:250,fs:88,blk:{cx:868,w:200,fs:76}},
-  type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68,blk:{cx:1060,w:300,fsZh:62}},
+  type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68,fsPlainMix:50,blk:{cx:1060,w:300,fsZh:62}},
   st:{cx:1450,w:312,fsZh:76,fsEn:56,fsEn2:48},rmk:{x:1636,w:262,fsZh:62,fsEn:52},
   clock:{x:1684,w:208,h:54},tickFs:60,dots:{cx:36,r:13,gap:22}});
 const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
@@ -804,8 +814,18 @@ function manEntries(now,cfg){
     const rmk=r.rmk?{zh:r.rmk,en:r.rmkEn||autoEn(r.rmk)}:r.rmkBlank?'':undefined;  // 自填備註＞留白＞自動
     return{id:'man/'+r.u,man:r,no:r.no,type:r.type,dir:0,dest:r.dest,destEn:r.destEn||enName(r.dest)||r.dest,sched,tstr:r.t,arr:sched-60e3,
       term:!!r.dest&&r.dest===cfg.station,plat:r.plat||null,cars:r.cars||T.cars,line:r.via==='山'||r.via==='海'?r.via:'',branch:r.via==='沙崙',
-      after:r.stops.split(/[、,，;；\s]+/).map(x=>x.trim()).filter(Boolean),base,rmk};
+      after:manStops(r,cfg.station),base,rmk};
   });
+}
+// 手動班次的停靠站：自己填的優先；填 - 表示不播；留空就依內建路網推算（只含路網裡的主要車站）
+function routeStops(type,dest,via,station){
+  if(!ST[station]||!ST[dest]||dest===station)return[];
+  const all=['LOCAL','ORD','BLUE','FAST','CK'].includes(type),path=pathBetween(station,dest).slice(1).map(x=>x.st);
+  return path.filter((st,i)=>i===path.length-1||((via!=='海'||!SEA_SKIP.has(st))&&(all||ST[st].grade==='A')));
+}
+function manStops(r,station){
+  const t=r.stops.trim();if(t==='-')return[];
+  return t?t.split(/[、,，;；\s]+/).map(x=>x.trim()).filter(Boolean):routeStops(r.type,r.dest,r.via,station);
 }
 function staticLs(e){const b=e.base;
   return b.k==='delay'?{k:'delay',d:b.d,eff:e.sched+b.d*60e3}:b.k==='uncertain'?{k:'uncertain',eff:Infinity}:b.k==='cancel'?{k:'cancel',eff:e.sched}:{k:'ok',eff:e.sched}}
@@ -925,7 +945,7 @@ function remarkOf(m,cfg,lang){
 }
 function viaOf(m,lang){const zh=lang==='zh';
   if(m.line==='山')return zh?'山線':'Mountain';if(m.line==='海')return zh?'海線':'Coast';if(m.branch)return zh?'沙崙線':'Shalun Line';return'-'}
-function rowHTML(m,cfg,L,lang){
+function rowHTML(m,cfg,L,lang,blkCol){ // blkCol：看板上有任何一列有色塊時，沒色塊的列也用同一套車次、車種位置，上下才對得齊
   if(!m)return'';
   const zh=lang==='zh',T=TYPES[m.type]||TYPES.LOCAL,blk=T.blk,isM=L===LM;
   let h='';
@@ -938,11 +958,11 @@ function rowHTML(m,cfg,L,lang){
   const B=L.blk,bdy=blk?(B.top-B.bottom)/2:0,bst=bdy?`top:${bdy}px`:'';  // 色塊不在列正中時，字跟著色塊置中
   if(blk)h+=`<div class="blk ${blk}" style="left:${B.x}px;width:${B.xr-B.x}px;top:${B.top}px;bottom:${B.bottom}px;border-radius:${B.r}px"></div>`;
   const ink=blk?'ink-'+blk:'plain';
-  const NB=blk&&L.no.blk,TB=Object.assign({},L.type,blk&&L.type.blk);
+  const useB=blk||blkCol,NB=useB&&L.no.blk,TB=Object.assign({},L.type,useB&&L.type.blk);
   h+=NB?cell('c',NB.cx,NB.w,span(esc(m.no),NB.fs,'t-no'),ink,bst):cell('r',L.no.xr,L.no.w,span(esc(m.no),L.no.fs,'t-no'),ink,bst);
   let ty;
   if(zh)ty=span(esc(T.zh),Math.round(TB.fsZh*(T.zh.replace(/\d/g,'').length>=4?.86:1)),'t-type');
-  else if(!blk)ty=two(T.en,L.type.fsPlain,'t-type');
+  else if(!blk)ty=two(T.en,NB?L.type.fsPlainMix:L.type.fsPlain,'t-type');
   else ty=T.en.length>1?two(T.en,L.type.fsEn2,'t-type t-thin'):span(esc(T.en[0]),L.type.fsEn1,'t-type t-thin');
   h+=cell('c',TB.cx,TB.w,ty,ink,bst);
   if(isM){
@@ -965,10 +985,10 @@ function fitCells(root){
     sp.style.transform='';const w=sp.offsetWidth,max=c.clientWidth;
     if(w>max+0.5)sp.style.transform=`scaleX(${(max/w).toFixed(4)})`;
   }
-  // 色塊裡車次和車種太長時（例如月台型的「自強3000」）車種往中間縮，不讓兩者相疊
+  // 車次和車種太長時（例如月台型的「自強3000」「Fast Local Train」）車種往中間縮，不讓兩者相疊
   const k=DOM.scr.getBoundingClientRect().width/curL().W;
   for(const row of DOM.rows){
-    const no=$('.t-no',row),ty=$('.t-type',row);if(!no||!ty||!$('.blk',row))continue;
+    const no=$('.t-no',row),ty=$('.t-type',row);if(!no||!ty)continue;
     const a=no.getBoundingClientRect(),t=ty.getBoundingClientRect(),ov=a.right+14*k-t.left;
     if(ov>0&&t.width>2*ov){const cur=/scaleX\(([\d.]+)\)/.exec(ty.style.transform),s0=cur?+cur[1]:1;
       ty.style.transform=`scaleX(${(s0*(t.width-2*ov)/t.width).toFixed(4)})`}
@@ -986,7 +1006,8 @@ function render(force){
   if(src()==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&model[0]&&!TDX.stops[model[0].no])tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
   DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
   if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
-  DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG)});
+  const blkCol=model.some(m=>(TYPES[m.type]||TYPES.LOCAL).blk);
+  DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG,blkCol)});
   fitCells(DOM.scr);
   if(DOM.pbox){const sp=DOM.pbox;sp.style.fontSize=(String(cfg.platform).length>2?Math.round(L.box.fs*.75):L.box.fs)+'px'}
 }
@@ -1011,9 +1032,10 @@ let clockStr='';
 function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=clockSVG(s,curL().clock.h)}}
 
 /* ---------- 跑馬燈 ----------
-   照片 3、4 的訊息開頭都剛好停在最左邊，推論每則訊息是「從左緣出現→停留→往左捲到結尾→再停留→換下一則」，
-   所以畫面上隨時都是滿的。內容依序輪播：異常／通阻 → 首列停靠站（中、英）→ 一般訊息（中、英）。 */
-const TK={cur:-1,x:0,w:0,last:0,phase:'',t:0,queue:[],pending:[]};
+   作者實地觀察：跑馬燈一直往左捲、不會停。訊息一則接一則串在一起，中間空幾個字。
+   內容依序輪播：異常／通阻 → 首列停靠站（中、英）→ 訊息清單（每則中文後面接英文）。
+   要播下一則時才產生內容，所以停靠站、異常通知都是當下看板的狀態。 */
+const TK={cur:-1,x:0,last:0,items:[],queue:[],pending:[]};
 function lines(v){return String(v||'').split(/\n+/).map(x=>x.trim()).filter(Boolean)}
 function enDate(ms){const p=tp(ms);
   return`${['January','February','March','April','May','June','July','August','September','October','November','December'][p.mo-1]} ${p.d}, ${p.y} (${['Sun.','Mon.','Tue.','Wed.','Thu.','Fri.','Sat.'][p.dow]})`}
@@ -1036,7 +1058,7 @@ function stopsMsgs(lang){
   if(!zhL.length)return[];
   const T=TYPES[m.type]||TYPES.LOCAL;
   if(lang==='zh')return[{t:`${m.time} 開往${m.dest}　${m.no}次${TYPE_FULL[m.type]||T.zh}　沿途停靠站：${zhL.join('、')}`}];
-  return[{t:`${m.time} ${T.en.join(' ')} ${m.no} to ${m.destEn||stEn(m.dest)}　Stops: ${enL.join(', ')}`}];
+  return[{t:`${m.time} ${T.en.join(' ')} No. ${m.no} to ${m.destEn||stEn(m.dest)}　Stops: ${enL.join(', ')}`}];
 }
 // 模擬器的「全線中斷」區間：以所在車站附近的路段命名
 function disruptPair(st){
@@ -1077,18 +1099,24 @@ function takeMsg(){
   }
   return{t:''};
 }
-function msgHTML(m){return`<span class="${m.c||''}">${esc(m.t)}</span>`}
-function showMsg(m){DOM.track.innerHTML=msgHTML(m);TK.w=DOM.track.offsetWidth}
-// 插播／跳到下一則：立刻換上，從開頭停留重新開始
-function tickerShow(m){showMsg(m);TK.x=0;TK.t=0;TK.phase='hold1';TK.cur=0}
+const tkGap=()=>Math.round(curL().tickFs*S.tkGap);
+const tkWidth=()=>{let w=0;TK.items.forEach((it,i)=>{w+=it.w+(i?tkGap():0)});return w};
+function tkAppend(m){
+  if(!m||!m.t)return false;
+  const el=document.createElement('span');el.className=m.c||'';el.textContent=m.t;
+  if(TK.items.length)el.style.marginLeft=tkGap()+'px';
+  DOM.track.appendChild(el);TK.items.push({el,w:el.offsetWidth});return true;
+}
+function tkClear(){DOM.track.textContent='';TK.items=[]}
+function tkMeasure(){for(const it of TK.items)it.w=it.el.offsetWidth;TK.items.forEach((it,i)=>it.el.style.marginLeft=i?tkGap()+'px':'0px')}
+// 插播／跳到下一則：清掉目前的內容，這則從左邊開頭直接出現，後面照常接下去
+function tickerShow(m){tkClear();tkAppend(m);TK.x=0;TK.cur=0}
 function tickerReset(){
-  TK.queue=[];TK.pending=[];TK.t=0;
-  const clipW=curL().clip[1]-curL().clip[0];
-  if(src()==='scenario'){const i=SC().ticker||0;TK.pending=[];showMsg({t:SCEN_TICKER[i]});TK.x=SC().tickx||0}
-  else{showMsg(takeMsg());TK.x=0}
+  TK.queue=[];TK.pending=[];tkClear();
+  if(src()==='scenario'){tkAppend({t:SCEN_TICKER[SC().ticker||0]});TK.x=SC().tickx||0}
+  else{tkAppend(takeMsg());TK.x=0}
   if(LOCK.tickx!=null)TK.x=LOCK.tickx;
-  TK.phase=TK.x<0?'scroll':'hold1';TK.cur=0;
-  return clipW;
+  TK.cur=0;
 }
 function tickerFrame(ts){
   const dt=TK.last?Math.min(.1,(ts-TK.last)/1000):0;TK.last=ts;
@@ -1096,11 +1124,14 @@ function tickerFrame(ts){
     const L=curL(),clipW=L.clip[1]-L.clip[0],frozen=LOCK.freeze&&(LOCK.tickx!=null||src()==='scenario');
     if(TK.cur<0)tickerReset();
     if(!frozen){
-      if(TK.phase==='hold1'){TK.t+=dt;
-        if(TK.w<=clipW){if(TK.t>=S.tkHoldShort){showMsg(takeMsg());TK.x=0;TK.t=0}}
-        else if(TK.t>=S.tkHold1){TK.phase='scroll';TK.t=0}}
-      else if(TK.phase==='scroll'){TK.x-=S.tickSpeed*dt;if(TK.x<=clipW-TK.w){TK.x=clipW-TK.w;TK.phase='hold2';TK.t=0}}
-      else if(TK.phase==='hold2'){TK.t+=dt;if(TK.t>=S.tkHold2){showMsg(takeMsg());TK.x=0;TK.t=0;TK.phase='hold1'}}
+      TK.x-=S.tickSpeed*dt;
+      // 已經完全捲出左邊的訊息拿掉
+      while(TK.items.length>1&&TK.x+TK.items[0].w+tkGap()<=0){
+        const gone=TK.items.shift();gone.el.remove();TK.x+=gone.w+tkGap();TK.items[0].el.style.marginLeft='0px'}
+      if(TK.items.length===1&&TK.x+TK.items[0].w<=0)tkClear();
+      if(!TK.items.length)TK.x=clipW; // 沒有東西在播：下一則從右邊進來
+      // 右邊快空出來了就接上下一則（前一則結尾後面留間距）
+      for(let guard=0;guard<6&&(TK.items.length?TK.x+tkWidth()+tkGap():TK.x)<clipW+40;guard++)if(!tkAppend(takeMsg()))break;
     }
     DOM.track.style.transform=`translate3d(${TK.x.toFixed(1)}px,0,0)`;
   }
@@ -1352,7 +1383,7 @@ function syncPanel(){
   if(!$('#msgList').contains(document.activeElement))msgRender();
   updateTdxStat();
 }
-const NUMK=new Set(['tdxEvery','zhSec','enSec','tickSpeed','tkHold1','tkHold2','tkHoldShort','dotLead','pDelay','pUncertain','pCancel','cancelRetain','revealMin','removeSec','clockSpeed']);
+const NUMK=new Set(['tdxEvery','zhSec','enSec','tickSpeed','tkGap','dotLead','pDelay','pUncertain','pCancel','cancelRetain','revealMin','removeSec','clockSpeed']);
 function clearOps(){for(const k in OVR)delete OVR[k];for(const k in FORCE_DOTS)delete FORCE_DOTS[k];DISRUPT=null;UNDO=null}
 panel.addEventListener('change',ev=>{
   const el=ev.target,k=el.dataset&&el.dataset.k;if(!k)return;
@@ -1365,6 +1396,7 @@ panel.addEventListener('change',ev=>{
   if(['ctl','station','mode','platform','manPlat','src','bezel','lobbyFilter','lobbyPlat','manClock'].includes(k))buildBoard();
   if(k==='font'){applyStyleVars();setTimeout(()=>render(true),60)}
   if(k==='manAuto')TK.queue=[];
+  if(k==='tkGap'&&DOM.track)tkMeasure();
   if(k==='wake')keepAwake();
   if(['ctl','src','station','tdxAuth'].includes(k)&&src()==='tdx'){if(k!=='tdxAuth')TDX.tt=null;TDX.err=null;TDX.next=0;tdxRefresh(true)}
   if(['tdxEvery','tdxPos'].includes(k)){if(TDX.at)TDX.next=TDX.at+tdxEveryMs();updateTdxStat()}
@@ -1375,7 +1407,7 @@ $('#tabs').addEventListener('click',ev=>{const b=ev.target.closest('[data-tab]')
 /* ---------- 手動班表編輯 ---------- */
 function manHints(r){ // 留空欄位的提示：自動備註、自動英文站名
   const m={no:r.no,type:r.type,plat:r.plat||null,cars:r.cars||(TYPES[r.type]||TYPES.LOCAL).cars,line:r.via==='山'||r.via==='海'?r.via:''};
-  return{rmk:r.rmkBlank?'留白':remarkOf(m,C(),'zh'),dest:enName(r.dest)||r.dest};
+  return{rmk:r.rmkBlank?'留白':remarkOf(m,C(),'zh'),dest:enName(r.dest)||r.dest,stops:routeStops(r.type,r.dest,r.via,S.station).join('、')};
 }
 function manRowHTML(r,i,cap){
   const h=manHints(r),T=TYPES[r.type]||TYPES.LOCAL,inp=(f,cls,extra)=>`<input type="text" data-f="${f}" class="${cls}" value="${esc(r[f])}" autocomplete="off" spellcheck="false" ${extra}>`;
@@ -1390,7 +1422,7 @@ function manRowHTML(r,i,cap){
   </div>
   <div class="ln"><span class="ix"></span>
     <select data-f="st" class="w-st" aria-label="狀態">${optsHTML([['ok','準點'],['delay','誤點'],['uncertain','開車未定'],['cancel','停駛']],r.st)}</select>
-    <input type="number" data-f="d" class="w-d${r.st==='delay'?'':' hide'}" min="1" max="999" value="${r.d}" aria-label="誤點分鐘"><span class="unit w-du${r.st==='delay'?'':' hide'}">分</span>
+    <input type="number" data-f="d" class="w-d${r.st==='delay'?'':' vh'}" min="1" max="999" value="${r.d}" aria-label="誤點分鐘"><span class="unit w-du${r.st==='delay'?'':' vh'}">分</span>
     <select data-f="dots" class="w-dots" aria-label="進站圓點">${optsHTML(dots,dv)}</select>
     <span class="btn4"><button class="ib" data-m="up" title="上移" aria-label="上移">↑</button><button class="ib" data-m="down" title="下移" aria-label="下移">↓</button><button class="ib" data-m="more" title="更多欄位" aria-label="更多欄位" aria-expanded="${open}">⋯</button><button class="ib" data-m="del" title="刪除" aria-label="刪除">✕</button></span>
   </div>
@@ -1402,7 +1434,8 @@ function manRowHTML(r,i,cap){
     <label><span>英文終點</span>${inp('destEn','',`maxlength="40" placeholder="${esc(h.dest)}"`)}</label>
     <label><span>經由</span><select data-f="via">${optsHTML([['','—'],['山','山線'],['海','海線'],['沙崙','沙崙線']],r.via)}</select></label>
     <label><span>車廂數</span><input type="number" data-f="cars" min="0" max="99" value="${r.cars||''}" placeholder="${T.cars}"></label>
-    <label class="top"><span>停靠站</span><textarea data-f="stops" rows="2" maxlength="400" spellcheck="false" placeholder="用頓號分隔；留空就不播停靠站">${esc(r.stops)}</textarea></label>
+    <label class="top"><span>停靠站</span><textarea data-f="stops" rows="2" maxlength="400" spellcheck="false" placeholder="${esc(h.stops?'自動：'+h.stops:'用頓號分隔')}">${esc(r.stops)}</textarea></label>
+    <p class="note">停靠站留空會依內建路網自動推算，只含路網裡的主要車站；填 - 就不播。</p>
   </div></div>`;
 }
 function manRender(){
@@ -1420,11 +1453,12 @@ function manField(ev){
   if(ev.type==='input'&&el.type==='number'&&v==='')return;
   r[f]=v;
   const seen=new Set(S.man.filter((_,j)=>j!==i).map(x=>x.u));S.man[i]=manClean(r,seen);
-  if(f==='st')for(const x of $$('.w-d,.w-du',card))x.classList.toggle('hide',v!=='delay');
+  if(f==='st')for(const x of $$('.w-d,.w-du',card))x.classList.toggle('vh',v!=='delay');
   if(f==='t'&&ev.type==='change')el.value=S.man[i].t;
   if(ev.type==='change'&&['type','dest','plat','via','rmk','cars','rmkBlank'].includes(f)){const h=manHints(S.man[i]);
     $('[data-f=rmk]',card).placeholder=h.rmk||'-';$('[data-f=destEn]',card).placeholder=h.dest;$('[data-f=rmkEn]',card).placeholder=S.man[i].rmk?autoEn(S.man[i].rmk):'';
-    $('[data-f=cars]',card).placeholder=(TYPES[S.man[i].type]||TYPES.LOCAL).cars}
+    $('[data-f=cars]',card).placeholder=(TYPES[S.man[i].type]||TYPES.LOCAL).cars;
+    $('[data-f=stops]',card).placeholder=h.stops?'自動：'+h.stops:'用頓號分隔'}
   manChanged(false);
 }
 $('#manList').addEventListener('input',manField);
@@ -1494,6 +1528,8 @@ $('#msgList').addEventListener('click',ev=>{
   else if(b.dataset.mm==='del'){if((S.msgs[i].zh||S.msgs[i].en)&&!confirm('刪除這則訊息？'))return;S.msgs.splice(i,1)}
   saveLS();TK.queue=[];msgRender();
 });
+$('#btnMsgDef').onclick=()=>{const have=new Set(S.msgs.map(m=>m.zh.trim()));const add=DEF_MSGS.filter(m=>!have.has(m.zh));
+  if(!add.length){alert('預設訊息都已經在清單裡了。');return}S.msgs=S.msgs.concat(clone(add)).slice(0,60);saveLS();TK.queue=[];msgRender()};
 $('#btnMsgAdd').onclick=()=>{if(S.msgs.length>=60)return;S.msgs.push({zh:'',en:'',c:'w'});saveLS();msgRender();const t=$$('#msgList textarea');if(t.length)t[t.length-2].focus()};
 
 /* ---------- 現場操作 ---------- */
@@ -1635,7 +1671,7 @@ addEventListener('orientationchange',()=>setTimeout(fitStage,300));  // iOS 轉�
    12. 啟動
    ===================================================================== */
 // 設定與網址參數只接受已知的值，其他一律回到預設（網址可能被別人改過再分享）
-const RANGE={tdxEvery:[1,60],zhSec:[0,600],enSec:[0,600],tickSpeed:[10,2000],tkHold1:[0,60],tkHold2:[0,60],tkHoldShort:[0,120],dotLead:[0,1800],
+const RANGE={tdxEvery:[1,60],zhSec:[0,600],enSec:[0,600],tickSpeed:[10,2000],tkGap:[0,20],dotLead:[0,1800],
   pDelay:[0,100],pUncertain:[0,100],pCancel:[0,100],cancelRetain:[0,1440],revealMin:[0,1440],removeSec:[0,3600],clockSpeed:[0,120]};
 function sanitizeS(){
   const pick=(k,ok)=>{if(!ok.includes(S[k]))S[k]=DEF[k]};
@@ -1669,7 +1705,7 @@ setInterval(()=>{updateClock();setLang(langAt());render(false);if(panel.classLis
 setInterval(tdxTick,15e3);
 if(src()==='tdx')tdxRefresh(false);
 keepAwake();
-if(document.fonts){document.fonts.ready.then(()=>{render(true);TK.w=DOM.track.offsetWidth});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{render(true);if(DOM.track)TK.w=DOM.track.offsetWidth})}
+if(document.fonts){document.fonts.ready.then(()=>{render(true);if(DOM.track)tkMeasure()});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{render(true);if(DOM.track)tkMeasure()})}
 const hint=$('#hint');
 if(TOUCH)hint.innerHTML='長按畫面 2 秒開啟設定'+(innerHeight>innerWidth?'　·　手機橫放看板更大':'');
 // 滑鼠閒置 3 秒隱藏游標（當成看板掛著時比較乾淨）
