@@ -66,6 +66,13 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .t-type{font-weight:500}
 .plain .t-type{font-weight:700}
 .t-thin{opacity:.82}
+/* 月台型（照片 4、5）：班車列的數字寬而粗、沒有壓窄；英文字較粗、字距較緊；兩行英文行距較密；色塊裡的英文車種字距只略寬 */
+.lay-p .t-time{font-weight:800;font-stretch:100%;letter-spacing:0}
+.lay-p .plain .t-no{font-weight:800}
+.lay-p.lang-en .t-dest,.lay-p.lang-en .t-st,.lay-p.lang-en .t-rmk,.lay-p.lang-en .plain .t-type{font-weight:800;letter-spacing:-.015em}
+.lay-p .two{line-height:.9}
+.lay-p .t-thin{font-weight:600}
+.lay-p .t-dash{font-weight:800}
 .t-st{font-weight:700}
 .t-rmk{font-weight:700}
 .st-delay{color:var(--st-yellow)} .st-red{color:var(--st-red)}
@@ -769,15 +776,15 @@ const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{m
 // 色塊只是畫在車次、車種後面，字的位置跟沒色塊時一樣，上下列自然對齊；色塊裡的車次字較小。
 // 照片 1（善化）的欄位比新臺南偏右一些，可能是不同站或不同版本的設定，這裡以新臺南為準。
 const L2P=Object.assign({},L2,{rows:[[100,164],[264,164]],tick:[428,112],hdrH:100,bandTop:{platform:0},
-  box:{x:8,y:6,w:112,h:88,fs:58},boxGap:24,time:{x:{platform:95},fs:86,stretch:'93%'},
+  box:{x:8,y:6,w:112,h:88,fs:58},boxGap:24,time:{x:{platform:95},fs:82},
   dest:{x:{platform:342},xr:645,fsZh:74,fsEn:58},
   blk:{x:660,xr:1202,top:31,bottom:33,r:13},
-  no:{xr:825,w:250,fs:82,blk:{fs:70,wt:700}},
-  type:{cx:1011,w:300,fsZh:75,fsEn1:37,fsEn2:31,enLs:'.12em',fsPlain:68,fsPlainMix:50,blk:{w:290,fsZh:62}},
-  st:{cx:1400,w:300,fsZh:73,fsEn:54,fsEn2:50},rmk:{x:1598,w:300,fsZh:62,fsEn:55},
+  no:{xr:825,w:250,fs:80,inset:18,blk:{fs:70,wt:800}},noGap:26,
+  type:{cx:1011,w:300,fsZh:75,fsEn1:40,fsEn2:33,enLs:'.05em',fsPlain:60,fsPlainMix:52,blk:{w:290,fsZh:72}},
+  st:{cx:1400,w:300,fsZh:73,fsEn:54,fsEn2:52},rmk:{x:1598,w:300,fsZh:62,fsEn:55},
   hdrDestDx:-1,hdrNoDxEn:0,hdrRmkDx:-8,hdrFsEn:59,
   clip:[0,1632],clock:{x:1635,w:270,h:60,seg:{dw:.76,sw:.2,gap:.12,colW:.9,dotY:[.36,.76],oneFull:true}},tickFs:60,dots:{cx:40,r:13,gap:22},
-  byLang:{en:{dest:{x:{platform:357}},no:{xr:897},type:{cx:1046},st:{cx:1410},rmk:{x:1620},hdrRmkDx:-7}}});
+  byLang:{en:{dest:{x:{platform:357},xr:640},no:{xr:897},type:{cx:1046},st:{cx:1410},rmk:{x:1620},hdrRmkDx:-7}}});
 // 依語言套用版面差異（目前只有月台型的英文頁）
 function LX(L,lang){const o=L.byLang&&L.byLang[lang];if(!o)return L;const n=Object.assign({},L);
   for(const k in o)n[k]=o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?Object.assign({},L[k],o[k]):o[k];return n}
@@ -915,7 +922,7 @@ function buildBoard(){
   const cfg=C(),L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz;
   frame.style.width=W+'px';frame.style.height=H+'px';
   frame.innerHTML=`<div class="bezel" style="width:${W}px;height:${H}px;${bz?'':'background:none;box-shadow:none'}"></div>
-    <div class="screen" id="scr" style="left:${bz}px;top:${bz}px;width:${L.W}px;height:${L.H}px"></div>`;
+    <div class="screen${cfg.mode==='platform'?' lay-p':''}" id="scr" style="left:${bz}px;top:${bz}px;width:${L.W}px;height:${L.H}px"></div>`;
   const scr=$('#scr');
   const bandTop=(L.bandTop[cfg.mode]||0);
   let h=`<div class="band" style="top:${bandTop}px;height:${L.hdrH-bandTop}px"></div>`;
@@ -983,7 +990,8 @@ function rowHTML(m,cfg,L0,lang,blkCol){ // blkCol：看板上有任何一列有�
   if(blk)h+=`<div class="blk ${blk}" style="left:${B.x}px;width:${B.xr-B.x}px;top:${B.top}px;bottom:${B.bottom}px;border-radius:${B.r}px"></div>`;
   const ink=blk?'ink-'+blk:'plain';
   const useB=blk||blkCol,NB=useB&&L.no.blk,TB=Object.assign({},L.type,useB&&L.type.blk);
-  h+=cell('r',L.no.xr,L.no.w,span(esc(m.no),NB?NB.fs:L.no.fs,'t-no',NB&&NB.wt?`font-weight:${NB.wt}`:''),ink,bst);
+  const nw=blk&&L.no.inset!=null?Math.min(L.no.w,L.no.xr-B.x-L.no.inset):L.no.w; // 四位數車次在色塊裡不貼齊色塊左緣
+  h+=cell('r',L.no.xr,nw,span(esc(m.no),NB?NB.fs:L.no.fs,'t-no',NB&&NB.wt?`font-weight:${NB.wt}`:''),ink,bst);
   let ty;const ls=L.type.enLs?`letter-spacing:${L.type.enLs}`:'';
   if(zh)ty=span(esc(T.zh),Math.round(TB.fsZh*(T.zh.replace(/\d/g,'').length>=4?.86:1)),'t-type');
   else if(!blk)ty=two(T.en,NB?L.type.fsPlainMix:L.type.fsPlain,'t-type');
@@ -999,7 +1007,7 @@ function rowHTML(m,cfg,L0,lang,blkCol){ // blkCol：看板上有任何一列有�
     h+=`<div class="c al stops" style="left:${L.stops.x}px;width:${L.stops.w}px;overflow:hidden">${span(esc(list),L.stops.fs,'t-rmk','font-weight:500')}</div>`;
   }else{
     const r=remarkOf(m,cfg,lang);
-    h+=cell('l',L.rmk.x,L.rmk.w,span(esc(r),zh?L.rmk.fsZh:L.rmk.fsEn,'t-rmk'));
+    h+=cell('l',L.rmk.x,L.rmk.w,span(esc(r),zh?L.rmk.fsZh:L.rmk.fsEn,r==='-'?'t-rmk t-dash':'t-rmk'));
   }
   return h;
 }
@@ -1013,7 +1021,7 @@ function fitCells(root){
   const k=DOM.scr.getBoundingClientRect().width/curL().W;
   for(const row of DOM.rows){
     const no=$('.t-no',row),ty=$('.t-type',row);if(!no||!ty)continue;
-    const a=no.getBoundingClientRect(),t=ty.getBoundingClientRect(),ov=a.right+14*k-t.left;
+    const a=no.getBoundingClientRect(),t=ty.getBoundingClientRect(),ov=a.right+(curL().noGap??14)*k-t.left;
     if(ov>0&&t.width>2*ov){const cur=/scaleX\(([\d.]+)\)/.exec(ty.style.transform),s0=cur?+cur[1]:1;
       ty.style.transform=`scaleX(${(s0*(t.width-2*ov)/t.width).toFixed(4)})`}
   }
@@ -1029,6 +1037,7 @@ function render(force){
   renderedSig=sig;
   if(src()==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&model[0]&&!TDX.stops[model[0].no])tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
   const blkCol=model.some(m=>(TYPES[m.type]||TYPES.LOCAL).blk);
+  DOM.scr.classList.toggle('lang-en',LANG==='en');
   DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
   if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
   DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG,blkCol)});
