@@ -1,8 +1,0 @@
-name = "tr-pids-proxy"
-main = "worker.js"
-compatibility_date = "2026-11-01"
-
-# 金鑰請用 `wrangler secret put TDX_CLIENT_ID` / `wrangler secret put TDX_CLIENT_SECRET` 設定，不要寫在這裡。
-[vars]
-# 允許呼叫此 Worker 的網頁來源（逗號分隔）。"*" 代表全部；用 file:// 直接開 index.html 時 Origin 為 "null"。
-ALLOWED_ORIGINS = "*"

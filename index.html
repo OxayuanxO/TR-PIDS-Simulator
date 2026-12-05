@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src https://tdx.transportdata.tw; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,6 +13,7 @@
 <script>/* 加入主畫面用的圖示與 manifest：只在網站上載入（file:// 開啟時瀏覽器會擋 manifest） */
 if(/^https?:$/.test(location.protocol))for(const[r,h]of[['manifest','manifest.webmanifest'],['icon','icon-192.png'],['apple-touch-icon','apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;document.head.appendChild(l)}</script>
 <title>臺鐵新一代車站列車資訊顯示器（PIDS）模擬</title>
+<meta name="description" content="臺鐵 2026 年新式車站列車資訊顯示器的網頁模擬，可接 TDX 即時資料。非官方愛好者作品。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap">
@@ -109,7 +112,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 #panel h2{font-size:13px;color:#9fb3d1;margin:6px 0 8px;letter-spacing:.05em}
 #panel label{display:flex;align-items:center;gap:8px;margin:6px 0}
 #panel label>span{flex:0 0 132px;color:#c3cad5}
-#panel select,#panel input[type=number],#panel input[type=text],#panel input[type=datetime-local],#panel textarea{
+#panel select,#panel input[type=number],#panel input[type=text],#panel input[type=password],#panel input[type=datetime-local],#panel textarea{
   flex:1;min-width:0;background:#1d2027;color:#eef;border:1px solid #363b45;border-radius:6px;padding:5px 7px;font:inherit}
 #panel textarea{width:100%;min-height:120px;resize:vertical;font-size:13px}
 #panel input[type=checkbox]{width:18px;height:18px}
@@ -198,11 +201,22 @@ body.idle,body.idle *{cursor:none!important}
         <option value="photo4">照片 4　新台南 1B 月台 10:19</option></select></label>
     </div>
     <div id="grpTdx">
-      <label><span>Worker 網址</span><input type="text" data-k="proxy" placeholder="https://tr-pids-proxy.xxx.workers.dev"></label>
+      <label><span>存取方式</span><select data-k="tdxAuth"><option value="guest">訪客，免註冊</option><option value="key">自己的 API 金鑰</option></select></label>
+      <p class="note" id="tdxGuestNote">訪客不用註冊，但每個 IP 每天大約只能呼叫 20 次，適合試用；看板每 30 分鐘更新一次，跑馬燈不顯示停靠站。</p>
+      <div id="grpTdxKey">
+        <label><span>Client ID</span><input type="text" id="tdxId" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+        <label><span>Client Secret</span><input type="password" id="tdxSecret" autocomplete="off" spellcheck="false"></label>
+        <label><span>記住金鑰</span><input type="checkbox" id="tdxRemember"><span class="note" style="flex:1">不勾的話，關掉分頁就清除</span></label>
+        <div class="btns"><button id="btnTdxSave">儲存並連線</button><button id="btnTdxForget">清除金鑰</button></div>
+        <label><span>更新間隔 分鐘</span><input type="number" min="1" max="60" step="1" data-k="tdxEvery"></label>
+        <label><span>列車位置</span><input type="checkbox" data-k="tdxPos"><span class="note" style="flex:1">進站圓點改用列車即時位置，每次更新多用 1 次</span></label>
+        <p class="note">到 TDX 運輸資料流通服務網站免費註冊會員，在會員中心建立 API 金鑰。金鑰只存在你的瀏覽器，只會傳給 TDX。</p>
+      </div>
       <label><span>月台未知的班次</span><select data-k="tdxUnknownPlat"><option value="show">照樣顯示</option><option value="hide">隱藏</option></select></label>
       <div class="btns"><button id="btnTdx">立即更新</button></div>
       <p class="stat" id="tdxStat">尚未連線</p>
-      <p class="note">金鑰只放在 Cloudflare Worker 環境變數，前端不保存任何金鑰。TDX 無「開車未定」欄位，此狀態僅模擬器提供。</p>
+      <p class="note" id="tdxBudget"></p>
+      <p class="note">資料來源：交通部 TDX 運輸資料流通服務平臺。TDX 沒有「開車未定」這個狀態，只有模擬器會出現。</p>
     </div>
   </section>
 
@@ -239,7 +253,8 @@ body.idle,body.idle *{cursor:none!important}
 
   <section>
     <div class="btns"><button id="btnReset">重設為預設值</button></div>
-    <p class="note">快捷鍵：S 設定　F 全螢幕　L 立即切換中英　Esc 關閉面板。手機、平板：長按畫面 2 秒開設定。設定自動存於本機 localStorage。</p>
+    <p class="note">快捷鍵：S 設定　F 全螢幕　L 立即切換中英　Esc 關閉面板。手機、平板：長按畫面 2 秒開設定。設定只存在這個瀏覽器。</p>
+    <p class="note">非官方愛好者作品，與臺灣鐵路公司無關。模擬器的班次是示意資料，搭車請以臺鐵公告為準。</p>
   </section>
 </aside>
 
@@ -526,7 +541,7 @@ const DEF={station:'臺南',mode:'platform',platform:'1B',lobbyFilter:'all',lobb
   zhSec:8,enSec:8,fx:'cut',ticker:DEF_TICKER,tickSpeed:150,
   dirColor:'off',aDots:true,dotColor:'white',font:'web',bezel:true,wake:TOUCH,
   tickMode:'hold',tkStops:true,tkAlerts:true,alertColor:'yellow',tkEn:true,tickerEn:DEF_TICKER_EN,
-  src:'sim',scenario:'photo4',proxy:'',tdxUnknownPlat:'show',
+  src:'sim',scenario:'photo4',tdxAuth:'guest',tdxEvery:3,tdxPos:false,tdxUnknownPlat:'show',
   pDelay:25,pUncertain:1,pCancel:.5,tour:true,cancelRetain:120,revealMin:45,removeSec:30,
   clockMode:'real',clockStart:'2026-12-05T10:19',clockSpeed:1};
 function loadLS(){try{return JSON.parse(localStorage.getItem(LS_KEY))||{}}catch(e){return{}}}
@@ -564,7 +579,7 @@ const L2={W:1920,H:540,rows:[[98,147],[245,147]],tick:[392,148],hdrH:98,
   box:{x:18,y:3,w:112,h:95,fs:78},
   time:{x:{lobby:78,platform:128},fs:100},
   dest:{x:{lobby:312,platform:364},xr:614,fsZh:76,fsEn:58},
-  blk:{x:626,xr:1269,pad:5,r:16},
+  blk:{x:626,xr:1269,top:5,bottom:5,r:16},
   no:{xr:884,w:250,fs:84},
   type:{cx:1072,w:366,fsZh:80,fsEn1:40,fsEn2:35,fsPlain:60},
   st:{cx:1450,w:312,fsZh:74,fsEn:54,fsEn2:46},
@@ -573,7 +588,7 @@ const L2={W:1920,H:540,rows:[[98,147],[245,147]],tick:[392,148],hdrH:98,
 const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{multi:0},
   time:{x:{multi:56},fs:78},
   dest:{x:{multi:262},xr:500,fsZh:60,fsEn:46},
-  blk:{x:512,xr:1000,pad:6,r:14},
+  blk:{x:512,xr:1000,top:16,bottom:20,r:12},
   no:{xr:700,w:190,fs:66},
   type:{cx:850,w:280,fsZh:58,fsEn1:34,fsEn2:29,fsPlain:46},
   via:{cx:1092,w:150,fsZh:48,fsEn:36},
@@ -582,10 +597,14 @@ const LM={W:1920,H:1080,rowTop:84,rowH:112,n:8,tick:[980,100],hdrH:84,bandTop:{m
   stops:{x:1572,w:330,fs:42},
   clip:[0,1662],clock:{x:1690,w:202,h:52},tickFs:56,hdrFsZh:46,hdrFsEn:40,dots:{cx:28,r:9,gap:14}};
 // 月台型（照片 1、4）：班車列較高、跑馬燈列較矮（約為班車列的 0.7 倍），月台方塊與標題列等高
+// 色塊依照片 4 量測（已做透視校正）：高約為班車列的 61%，上留 17%、下留 21%。
+// 有色塊時車次置中（照片 4 的 1 與 103 中心相同）、字較小；沒有色塊時維持靠右與原字級（照片 1）
 const L2P=Object.assign({},L2,{rows:[[95,164],[259,164]],tick:[423,117],hdrH:95,bandTop:{platform:0},
   box:{x:18,y:6,w:100,h:83,fs:58},time:{x:{platform:70},fs:104},
-  dest:{x:{platform:336},xr:614,fsZh:78,fsEn:60},no:{xr:884,w:250,fs:88},
-  type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68},
+  dest:{x:{platform:336},xr:614,fsZh:78,fsEn:60},
+  blk:{x:664,xr:1229,top:28,bottom:35,r:13},
+  no:{xr:884,w:250,fs:88,blk:{cx:868,w:200,fs:76}},
+  type:{cx:1072,w:366,fsZh:82,fsEn1:42,fsEn2:36,fsPlain:68,blk:{cx:1060,w:300,fsZh:62}},
   st:{cx:1450,w:312,fsZh:76,fsEn:56,fsEn2:48},rmk:{x:1636,w:262,fsZh:62,fsEn:52},
   clock:{x:1684,w:208,h:54},tickFs:60,dots:{cx:36,r:13,gap:22}});
 const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
@@ -614,7 +633,7 @@ function visible(e,ls,now,cfg){
   if(ls.k==='uncertain')return true;
   return now<ls.eff+cfg.removeSec*1000;
 }
-let TDX={tt:null,ttKey:'',live:{},pos:{},stops:{},stopsBusy:{},alerts:[],err:null,at:0,busy:false};
+let TDX={tt:null,ttKey:'',live:{},pos:{},stops:{},stopsBusy:{},alerts:[],alertAt:0,err:null,errSt:0,at:0,busy:false,tok:null,next:0,fails:0};
 function sourceEntries(now,cfg){
   if(S.src==='scenario')return scenEntries(SC());
   if(S.src==='tdx'&&TDX.tt)return tdxEntries(now);
@@ -662,8 +681,8 @@ function boardModel(now){
 const frame=$('#frame');
 let DOM={},LANG='zh',renderedSig='';
 function cellBox(ax,x,w){return ax==='c'?x-w/2:ax==='r'?x-w:x}
-function cell(ax,x,w,inner,cls=''){
-  return`<div class="c fit a${ax==='c'?'c':ax==='r'?'r':'l'} ${cls}" style="left:${cellBox(ax,x,w)}px;width:${w}px">${inner}</div>`;
+function cell(ax,x,w,inner,cls='',st=''){
+  return`<div class="c fit a${ax==='c'?'c':ax==='r'?'r':'l'} ${cls}" style="left:${cellBox(ax,x,w)}px;width:${w}px;${st}">${inner}</div>`;
 }
 function span(txt,fs,cls='',style=''){return`<span class="${cls}" style="font-size:${fs}px;${style}">${txt}</span>`}
 function two(lines,fs,cls=''){return`<span class="two ${cls}" style="font-size:${fs}px">${lines.map(l=>`<b>${esc(l)}</b>`).join('')}</span>`}
@@ -737,14 +756,16 @@ function rowHTML(m,cfg,L,lang){
   const destTxt=zh?m.dest:(m.destEn||stEn(m.dest));
   const ul=cfg.dirColor==='underline'?`border-bottom-color:var(${m.dir?'--dir-s':'--dir-n'})`:'';
   h+=cell('l',dx,L.dest.xr-dx,span(esc(destTxt),zh?L.dest.fsZh:L.dest.fsEn,'t-dest'+(ul?' uline':''),ul));
-  if(blk)h+=`<div class="blk ${blk}" style="left:${L.blk.x}px;width:${L.blk.xr-L.blk.x}px;top:${L.blk.pad}px;bottom:${L.blk.pad}px;border-radius:${L.blk.r}px"></div>`;
+  const B=L.blk,bdy=blk?(B.top-B.bottom)/2:0,bst=bdy?`top:${bdy}px`:'';  // 色塊不在列正中時，字跟著色塊置中
+  if(blk)h+=`<div class="blk ${blk}" style="left:${B.x}px;width:${B.xr-B.x}px;top:${B.top}px;bottom:${B.bottom}px;border-radius:${B.r}px"></div>`;
   const ink=blk?'ink-'+blk:'plain';
-  h+=cell('r',L.no.xr,L.no.w,span(esc(m.no),L.no.fs,'t-no'),ink);
+  const NB=blk&&L.no.blk,TB=Object.assign({},L.type,blk&&L.type.blk);
+  h+=NB?cell('c',NB.cx,NB.w,span(esc(m.no),NB.fs,'t-no'),ink,bst):cell('r',L.no.xr,L.no.w,span(esc(m.no),L.no.fs,'t-no'),ink,bst);
   let ty;
-  if(zh)ty=span(esc(T.zh),Math.round(L.type.fsZh*(T.zh.replace(/\d/g,'').length>=4?.86:1)),'t-type');
+  if(zh)ty=span(esc(T.zh),Math.round(TB.fsZh*(T.zh.replace(/\d/g,'').length>=4?.86:1)),'t-type');
   else if(!blk)ty=two(T.en,L.type.fsPlain,'t-type');
   else ty=T.en.length>1?two(T.en,L.type.fsEn2,'t-type t-thin'):span(esc(T.en[0]),L.type.fsEn1,'t-type t-thin');
-  h+=cell('c',L.type.cx,L.type.w,ty,ink);
+  h+=cell('c',TB.cx,TB.w,ty,ink,bst);
   if(isM){
     h+=cell('c',L.via.cx,L.via.w,span(esc(viaOf(m,lang)),zh?L.via.fsZh:L.via.fsEn,'t-rmk'));
     h+=cell('c',L.plat.cx,L.plat.w,span(esc(m.plat||'-'),L.plat.fs,'t-rmk'));
@@ -775,7 +796,7 @@ function render(force){
   const sig=LANG+'|'+JSON.stringify(model)+'|'+cfg.dirColor+cfg.platform+cfg.dotColor;
   if(!force&&sig===renderedSig)return;
   renderedSig=sig;
-  if(S.src==='tdx'&&TDX.tt&&model[0]&&!TDX.stops[model[0].no]&&S.tkStops)tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
+  if(S.src==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&model[0]&&!TDX.stops[model[0].no]&&S.tkStops)tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
   DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
   if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
   DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG)});
@@ -824,7 +845,7 @@ const TYPE_FULL={LOCAL:'區間車',FAST:'區間快車',PUYUMA:'普悠瑪號',TAR
 function stopsMsgs(lang){
   const m=boardModel(nowMs())[0];if(!m||m.term||m.st.k==='cancel')return[];
   let zhL=m.after||[],enL=zhL.map(stEn);
-  if(S.src==='tdx'&&TDX.tt){const c=TDX.stops[m.no];if(!c){tdxFetchStops(m.no);return[]}zhL=c.zh;enL=c.en}
+  if(S.src==='tdx'&&TDX.tt){if(!tdxKeyMode()||!TDX.at)return[];const c=TDX.stops[m.no];if(!c){if(!TDX.busy)tdxFetchStops(m.no);return[]}zhL=c.zh;enL=c.en}
   if(!zhL.length)return[];
   const T=TYPES[m.type]||TYPES.LOCAL;
   if(lang==='zh')return[{t:`${m.time} 開往${m.dest}　${m.no}次${TYPE_FULL[m.type]||T.zh}　沿途停靠站：${zhL.join('、')}`}];
@@ -925,7 +946,11 @@ function setLang(l){
 }
 
 /* =====================================================================
-   10. TDX（經 Cloudflare Worker 代理，前端不含金鑰）
+   10. TDX（瀏覽器直接呼叫 TDX：訪客免金鑰，或使用者自己的 API 金鑰，只存在使用者的瀏覽器）
+   額度（依 TDX 官方說明與網路資料，可能變動）：
+   ・訪客：每個 IP 每天約 20 次 → 每 30 分鐘更新一次，不抓停靠站與列車位置
+   ・免費會員金鑰：每分鐘 5 次、每月約 4,500 次 → 預設每 3 分鐘更新，本機限制每分鐘最多 4 次
+   ・Token 端點：每個 IP 每分鐘 20 次；token 有效一天，快取起來重複使用
    ===================================================================== */
 function mapTdxType(name){
   name=name||'';
@@ -934,12 +959,65 @@ function mapTdxType(name){
   if(/自強/.test(name))return'TC';if(/莒光/.test(name))return'CK';if(/區間快/.test(name))return'FAST';
   if(/普快|普通/.test(name))return'ORD';return'LOCAL';
 }
+// 外部資料只留合理的字元（車次：英數；月台：如 2A）
+const cleanNo=v=>String(v==null?'':v).replace(/[^0-9A-Za-z]/g,'').slice(0,6);
+const cleanPlat=v=>/^\d{1,2}[A-Z]?$/.test(String(v||''))?String(v):null;
 const nm=(o,k)=>o&&o[k]?(typeof o[k]==='object'?(o[k].Zh_tw||o[k].Zh||''):o[k]):'';
 const nmEn=(o,k)=>o&&o[k]&&typeof o[k]==='object'?(o[k].En||''):'';
-async function tdxGet(path){
-  const base=String(S.proxy||'').trim().replace(/\/+$/,'');if(!base)throw new Error('未設定 Worker 網址');
-  const r=await fetch(`${base}/tra/${path}`,{headers:{accept:'application/json'}});
-  if(!r.ok)throw new Error(`${path} → HTTP ${r.status}`);return r.json();
+const TDX_API='https://tdx.transportdata.tw/api/basic/v3/Rail/TRA/';
+const TDX_TOKEN_URL='https://tdx.transportdata.tw/auth/realms/TDXConnect/protocol/openid-connect/token';
+const TDX_GUEST_DAY=20,TDX_GUEST_EVERY=30,TDX_ALERT_EVERY=30,TDX_ALERT_EVERY_GUEST=120;
+const KEY_LS='trpids.tdx.key.v1',TOK_LS='trpids.tdx.token.v1',USE_LS='trpids.tdx.usage.v1',TT_LS='trpids.tdx.tt.v1',AL_LS='trpids.tdx.alert.v1';
+// 金鑰：勾「記住」存 localStorage，否則只存 sessionStorage（關掉分頁就清掉）；不寫進一般設定、不放網址
+const CRED={id:'',secret:'',remember:true};
+const credStore=()=>CRED.remember?localStorage:sessionStorage;
+function loadCred(){for(const st of [localStorage,sessionStorage]){try{const o=JSON.parse(st.getItem(KEY_LS));
+  if(o&&o.id&&o.secret){CRED.id=String(o.id);CRED.secret=String(o.secret);CRED.remember=st===localStorage;return}}catch(e){}}}
+function saveCred(){
+  for(const st of [localStorage,sessionStorage])try{st.removeItem(KEY_LS);st.removeItem(TOK_LS)}catch(e){}
+  TDX.tok=null;
+  if(CRED.id&&CRED.secret)try{credStore().setItem(KEY_LS,JSON.stringify({id:CRED.id,secret:CRED.secret}))}catch(e){}
+}
+const tdxKeyMode=()=>S.tdxAuth==='key'&&!!CRED.id&&!!CRED.secret;
+class TdxErr extends Error{constructor(code,st){super(code);this.code=code;this.st=st}}
+const TDX_MSG={net:'連不到 TDX：網路中斷，或連線被瀏覽器擋下',badkey:'API 金鑰錯誤，請檢查 Client ID 與 Client Secret',nokey:'請先填入 API 金鑰',
+  rate:'呼叫太頻繁，TDX 暫時限制，稍後自動重試',guestQuota:'今天的訪客額度用完了，明天再試，或改用自己的 API 金鑰',
+  guestDenied:'TDX 不接受訪客存取，請改用自己的 API 金鑰',http:'TDX 回應錯誤',data:'TDX 回傳的資料格式看不懂'};
+// 本機呼叫次數估計（訪客額度以 IP 計，同一網路的其他裝置也會用掉）
+function usage(){const d=dateKey(Date.now()),mo=d.slice(0,7);let o=null;try{o=JSON.parse(localStorage.getItem(USE_LS))}catch(e){}
+  if(!o||typeof o!=='object')o={};if(o.d!==d){o.d=d;o.g=0;o.k=0}if(o.mo!==mo){o.mo=mo;o.km=0}
+  for(const k of ['g','k','km'])o[k]=Number(o[k])||0;return o}
+function countUse(key,full){const o=usage();if(key){o.k++;o.km++}else o.g=full?Math.max(o.g,TDX_GUEST_DAY):o.g+1;try{localStorage.setItem(USE_LS,JSON.stringify(o))}catch(e){}}
+// 金鑰模式：本機先限制每分鐘最多 4 次，避免撞到每分鐘 5 次的上限
+const CALLS=[];
+async function rateGate(){for(;;){const t=Date.now();while(CALLS.length&&t-CALLS[0]>61e3)CALLS.shift();
+  if(CALLS.length<4){CALLS.push(t);return}await new Promise(r=>setTimeout(r,61e3-(t-CALLS[0])+50))}}
+async function tdxToken(force){
+  if(!force&&TDX.tok&&TDX.tok.id===CRED.id&&Date.now()<TDX.tok.exp-120e3)return TDX.tok.v;
+  if(!force)try{const o=JSON.parse(credStore().getItem(TOK_LS));if(o&&o.id===CRED.id&&o.v&&Date.now()<o.exp-120e3){TDX.tok=o;return o.v}}catch(e){}
+  const body=new URLSearchParams({grant_type:'client_credentials',client_id:CRED.id,client_secret:CRED.secret});
+  let r;try{r=await fetch(TDX_TOKEN_URL,{method:'POST',body,credentials:'omit',referrerPolicy:'no-referrer'})}catch(e){throw new TdxErr('net')}
+  if(r.status===400||r.status===401)throw new TdxErr('badkey');
+  if(r.status===429)throw new TdxErr('rate');
+  if(!r.ok)throw new TdxErr('http',r.status);
+  const j=await r.json().catch(()=>null);if(!j||!j.access_token)throw new TdxErr('data');
+  TDX.tok={v:String(j.access_token),exp:Date.now()+(Number(j.expires_in)||86400)*1000,id:CRED.id};
+  try{credStore().setItem(TOK_LS,JSON.stringify(TDX.tok))}catch(e){}
+  return TDX.tok.v;
+}
+async function tdxGet(path,retried){
+  const key=tdxKeyMode();
+  if(S.tdxAuth==='key'&&!key)throw new TdxErr('nokey');
+  if(!key&&usage().g>=TDX_GUEST_DAY)throw new TdxErr('guestQuota');
+  const h={accept:'application/json'};   // 訪客只帶這個標頭（簡單請求，不需預檢）
+  if(key){await rateGate();h.authorization='Bearer '+await tdxToken(false)}
+  let r;try{r=await fetch(TDX_API+path+(path.includes('?')?'&':'?')+'%24format=JSON',{headers:h,credentials:'omit',referrerPolicy:'no-referrer'})}catch(e){throw new TdxErr('net')}
+  countUse(key);
+  if(key&&r.status===401&&!retried){TDX.tok=null;await tdxToken(true);return tdxGet(path,true)}
+  if(r.status===429){if(!key)countUse(false,true);throw new TdxErr(key?'rate':'guestQuota')}  // 訪客被擋：今天本機就不再試
+  if(r.status===401||r.status===403)throw new TdxErr(key?'badkey':'guestDenied');
+  if(!r.ok)throw new TdxErr('http',r.status);
+  const j=await r.json().catch(()=>null);if(j==null)throw new TdxErr('data');return j;
 }
 function hm2ms(s,now){const m=/(\d{1,2}):(\d{2})/.exec(s||'');if(!m)return null;
   let t=tpeMidnight(now)+(+m[1]*60+ +m[2])*60e3;if(t<now-12*3600e3)t+=864e5;if(t>now+12*3600e3)t-=864e5;return t}
@@ -947,7 +1025,7 @@ function parseTdxTimetable(j){
   const blocks=j&&(j.StationTimetables||j.StationTimeTables)||(Array.isArray(j)?j:[]);const out=[];
   for(const b of blocks){
     const list=b.TimeTables||b.Timetables||b.TimeTable||(b.TrainNo?[b]:[]);
-    for(const t of list){out.push({no:String(t.TrainNo),dir:Number(t.Direction!=null?t.Direction:b.Direction)||0,
+    for(const t of list){if(!cleanNo(t.TrainNo))continue;out.push({no:cleanNo(t.TrainNo),dir:Number(t.Direction!=null?t.Direction:b.Direction)||0,
       type:mapTdxType(nm(t,'TrainTypeName')),dest:nm(t,'DestinationStationName')||nm(t,'EndingStationName'),
       destEn:nmEn(t,'DestinationStationName')||nmEn(t,'EndingStationName'),dep:t.DepartureTime||t.ArrivalTime,arr:t.ArrivalTime||null,arrOnly:!t.DepartureTime})}
   }
@@ -955,7 +1033,7 @@ function parseTdxTimetable(j){
 }
 function parseTdxLive(j){
   const list=j&&(j.StationLiveBoards||j.TrainLiveBoards)||(Array.isArray(j)?j:[]);const o={};
-  for(const t of list){o[String(t.TrainNo)]={delay:Number(t.DelayTime)||0,plat:t.Platform||null,rs:t.RunningStatus,
+  for(const t of list){if(!cleanNo(t.TrainNo))continue;o[cleanNo(t.TrainNo)]={delay:Math.max(0,Math.min(999,Math.round(Number(t.DelayTime)||0))),plat:cleanPlat(t.Platform),rs:t.RunningStatus,
     line:t.TripLine===1?'山':t.TripLine===2?'海':'',dir:t.Direction,type:mapTdxType(nm(t,'TrainTypeName')),
     dest:nm(t,'EndingStationName'),destEn:nmEn(t,'EndingStationName'),dep:t.ScheduleDepartureTime||t.ScheduledDepartureTime||t.ScheduleArrivalTime}}
   return o;
@@ -963,12 +1041,12 @@ function parseTdxLive(j){
 // TrainLiveBoard：列車目前所在車站與狀態（TrainStationStatus 0＝進站中、1＝在站上、2＝已離站）
 function parseTdxPos(j){
   const list=j&&(j.TrainLiveBoards||j.LiveBoards)||(Array.isArray(j)?j:[]);const o={};
-  for(const t of list){if(t&&t.TrainNo!=null)o[String(t.TrainNo)]={st:String(t.StationID||''),s:Number(t.TrainStationStatus)}}
+  for(const t of list){if(t&&cleanNo(t.TrainNo))o[cleanNo(t.TrainNo)]={st:String(t.StationID||''),s:Number(t.TrainStationStatus)}}
   return o;
 }
 // 首列列車的沿途停靠站（跑馬燈用）：DailyTrainTimetable/Today/TrainNo/{車次}
 async function tdxFetchStops(no){
-  if(TDX.stopsBusy[no])return;TDX.stopsBusy[no]=true;
+  if(!tdxKeyMode()||TDX.stopsBusy[no])return;TDX.stopsBusy[no]=true;
   try{
     const j=await tdxGet(`DailyTrainTimetable/Today/TrainNo/${encodeURIComponent(no)}`);
     const tt=(j&&(j.TrainTimetables||j.TrainTimeTables)||(Array.isArray(j)?j:[]))[0]||{};
@@ -977,10 +1055,11 @@ async function tdxFetchStops(no){
     const after=i>=0?st.slice(i+1):[];
     TDX.stops[no]={zh:after.map(x=>nm(x,'StationName')),en:after.map(x=>nmEn(x,'StationName')||stEn(nm(x,'StationName')))};
   }catch(e){TDX.stops[no]={zh:[],en:[]}}
+  updateTdxStat();
 }
 function parseAlerts(j){
   const list=j&&j.Alerts||(Array.isArray(j)?j:[]);
-  return list.filter(a=>a&&(a.Title||a.Description)).slice(0,4).map(a=>[nm(a,'Title'),nm(a,'Description')].filter(Boolean).join('：').replace(/\s+/g,' ').slice(0,180));
+  return list.filter(a=>a&&(a.Title||a.Description)&&Number(a.Status)!==1&&!/營運正常|恢復正常/.test(nm(a,'Title'))).slice(0,4).map(a=>[nm(a,'Title'),nm(a,'Description')].filter(Boolean).join('：').replace(/\s+/g,' ').slice(0,180));
 }
 function tdxEntries(now){
   const out=[],seen=new Set(),dk=dateKey(now);
@@ -995,23 +1074,55 @@ function tdxEntries(now){
   for(const no in TDX.live)if(!seen.has(no)){const lv=TDX.live[no];mk(no,lv,lv)}
   return out;
 }
-async function tdxRefresh(full){
+// 今日車站時刻表一天只抓一次，存在本機（重新整理頁面也不用再抓）
+function ttCacheGet(k){try{const o=JSON.parse(localStorage.getItem(TT_LS));return o&&o.k===k&&Array.isArray(o.tt)?o.tt:null}catch(e){return null}}
+function ttCachePut(k,tt){try{localStorage.setItem(TT_LS,JSON.stringify({k,tt}))}catch(e){}}
+const tdxEveryMs=()=>(tdxKeyMode()?Math.min(60,Math.max(1,Number(S.tdxEvery)||3)):TDX_GUEST_EVERY)*60e3;
+async function tdxRefresh(manual){
   if(S.src!=='tdx'||TDX.busy)return;const cfg=C(),st=ST[cfg.station];if(!st)return;
-  TDX.busy=true;
+  TDX.busy=true;updateTdxStat();
+  const key=tdxKeyMode(),now=Date.now();
   try{
-    const key=dateKey(nowMs())+'/'+st.id;
-    if(full||!TDX.tt||TDX.ttKey!==key){TDX.tt=parseTdxTimetable(await tdxGet(`DailyStationTimetable/Today/Station/${st.id}`));TDX.ttKey=key;TDX.stops={};TDX.stopsBusy={}}
+    const k=dateKey(nowMs())+'/'+st.id;
+    if(!TDX.tt||TDX.ttKey!==k){
+      let tt=ttCacheGet(k);
+      if(!tt){tt=parseTdxTimetable(await tdxGet(`DailyStationTimetable/Today/Station/${st.id}`));if(tt.length)ttCachePut(k,tt)}
+      TDX.tt=tt;TDX.ttKey=k;TDX.stops={};TDX.stopsBusy={};
+    }
     TDX.live=parseTdxLive(await tdxGet(`StationLiveBoard/Station/${st.id}`));
-    try{TDX.pos=parseTdxPos(await tdxGet('TrainLiveBoard'))}catch(e){TDX.pos={}}
-    if(S.tkAlerts){try{TDX.alerts=parseAlerts(await tdxGet('Alert'))}catch(e){TDX.alerts=[]}}
-    TDX.err=null;TDX.at=Date.now();
-  }catch(e){TDX.err=String(e.message||e)}
+    if(key&&S.tdxPos){try{TDX.pos=parseTdxPos(await tdxGet('TrainLiveBoard'))}catch(e){if(e.code==='rate')throw e;TDX.pos={}}}else TDX.pos={};
+    // 通阻：金鑰每 30 分鐘、訪客每 2 小時一次（結果存在本機，重新整理頁面不重抓）
+    if(S.tkAlerts){
+      if(!TDX.alertAt)try{const o=JSON.parse(localStorage.getItem(AL_LS));if(o&&Array.isArray(o.list)&&now-o.at<TDX_ALERT_EVERY_GUEST*60e3){TDX.alerts=o.list.map(String);TDX.alertAt=o.at}}catch(e){}
+      if(now-TDX.alertAt>=(key?TDX_ALERT_EVERY:manual?10:TDX_ALERT_EVERY_GUEST)*60e3){
+        try{TDX.alerts=parseAlerts(await tdxGet('Alert'));TDX.alertAt=now;try{localStorage.setItem(AL_LS,JSON.stringify({at:now,list:TDX.alerts}))}catch(e){}}
+        catch(e){if(e.code==='rate'||e.code==='guestQuota')throw e;TDX.alerts=[]}
+      }
+    }
+    TDX.err=null;TDX.errSt=0;TDX.at=Date.now();TDX.fails=0;TDX.next=Date.now()+tdxEveryMs();
+  }catch(e){
+    const c=e&&e.code||'http';TDX.err=c;TDX.errSt=e&&e.st;TDX.fails=(TDX.fails||0)+1;
+    TDX.next=c==='guestQuota'?tpeMidnight(Date.now()+864e5)+60e3
+      :c==='badkey'||c==='nokey'||c==='guestDenied'?Infinity
+      :Date.now()+Math.min(15,2**Math.min(TDX.fails,4))*60e3;
+  }
   TDX.busy=false;updateTdxStat();render(true);
 }
+// 停靠站、列車位置只在金鑰模式抓；分頁沒在看時不更新，省額度
+function tdxTick(){if(S.src==='tdx'&&!document.hidden&&Date.now()>=TDX.next)tdxRefresh(false)}
+document.addEventListener('visibilitychange',tdxTick);
 function updateTdxStat(){
-  const el=$('#tdxStat');if(!el)return;
-  if(TDX.err){el.textContent='錯誤：'+TDX.err+'，目前改用模擬器資料';el.classList.add('err')}
+  const el=$('#tdxStat');if(!el)return;const key=tdxKeyMode(),u=usage();
+  if(TDX.busy)el.textContent='更新中…';
+  else if(TDX.err==='nokey'){el.textContent='填入 API 金鑰後按「儲存並連線」';el.classList.remove('err')}
+  else if(TDX.err){el.textContent='錯誤：'+(TDX_MSG[TDX.err]||TDX.err)+(TDX.errSt?' HTTP '+TDX.errSt:'')+(TDX.tt?'。先沿用上次的資料':'。先用模擬器資料');el.classList.add('err')}
   else if(TDX.at){el.textContent=`已更新 ${hhmm(TDX.at)}　時刻表 ${TDX.tt?TDX.tt.length:0} 班　即時 ${Object.keys(TDX.live).length} 班　通阻 ${TDX.alerts.length} 則`;el.classList.remove('err')}
+  else{el.textContent='尚未連線';el.classList.remove('err')}
+  const b=$('#tdxBudget');if(!b)return;
+  if(S.tdxAuth==='key'&&!key){b.textContent='';return}
+  if(!key){b.textContent=`今天這台裝置用了 ${u.g} 次訪客額度，上限約 ${TDX_GUEST_DAY} 次，同一個網路的其他裝置也算在內。`;return}
+  const every=tdxEveryMs()/60e3,perDay=Math.round(1440/every*(1+(S.tdxPos?1:0))+(S.tkAlerts?1440/TDX_ALERT_EVERY:0)+(S.tkStops?100:0)+1);
+  b.textContent=`今天用了 ${u.k} 次，本月 ${u.km} 次。照目前設定一直開著，每天約 ${perDay} 次；免費會員每月約 4,500 次，實際以 TDX 會員中心為準。`;
 }
 
 /* =====================================================================
@@ -1031,11 +1142,17 @@ function syncPanel(){
   $('#rowLobbyP').classList.toggle('hide',!(S.mode==='lobby'&&S.lobbyFilter==='plat'));
   $('#grpScen').classList.toggle('hide',S.src!=='scenario');
   $('#grpTdx').classList.toggle('hide',S.src!=='tdx');
+  $('#grpTdxKey').classList.toggle('hide',S.tdxAuth!=='key');
+  $('#tdxGuestNote').classList.toggle('hide',S.tdxAuth==='key');
+  if(document.activeElement!==$('#tdxId'))$('#tdxId').value=CRED.id;
+  if(document.activeElement!==$('#tdxSecret'))$('#tdxSecret').value=CRED.secret;
+  $('#tdxRemember').checked=CRED.remember;
+  updateTdxStat();
   $('#rowClkStart').classList.toggle('hide',S.clockMode!=='custom');
   $('#rowClkSpeed').classList.toggle('hide',S.clockMode!=='custom');
   updateTdxStat();
 }
-const NUMK=new Set(['zhSec','enSec','tickSpeed','pDelay','pUncertain','pCancel','cancelRetain','revealMin','clockSpeed']);
+const NUMK=new Set(['tdxEvery','zhSec','enSec','tickSpeed','pDelay','pUncertain','pCancel','cancelRetain','revealMin','clockSpeed']);
 panel.addEventListener('change',ev=>{
   const el=ev.target,k=el.dataset&&el.dataset.k;if(!k)return;
   let v=el.type==='checkbox'?el.checked:el.value;if(NUMK.has(k))v=Number(v)||0;
@@ -1048,7 +1165,8 @@ panel.addEventListener('change',ev=>{
   if(['ticker','tickerEn','tickMode','tkStops','tkAlerts','tkEn'].includes(k))TK.cur=-1;
   if(k==='alertColor')applyStyleVars();
   if(k==='wake')keepAwake();
-  if(['src','proxy','station'].includes(k)&&S.src==='tdx'){TDX.tt=null;tdxRefresh(true)}
+  if(['src','station','tdxAuth'].includes(k)&&S.src==='tdx'){if(k!=='tdxAuth')TDX.tt=null;TDX.err=null;TDX.next=0;tdxRefresh(true)}
+  if(['tdxEvery','tdxPos'].includes(k)){if(TDX.at)TDX.next=TDX.at+tdxEveryMs();updateTdxStat()}
   syncPanel();render(true);
 });
 panel.addEventListener('click',ev=>{
@@ -1067,7 +1185,10 @@ panel.addEventListener('click',ev=>{
 function openPanel(o){panel.classList.toggle('open',o);if(o){syncPanel();deviceNotes();wakeStat()}}
 $('#btnClose').onclick=()=>openPanel(false);
 $('#btnFull').onclick=()=>{if(FS_OK&&!(document.fullscreenElement||document.webkitFullscreenElement))openPanel(false);toggleFull()};
-$('#btnTdx').onclick=()=>tdxRefresh(true);
+$('#btnTdx').onclick=()=>{TDX.next=0;if(TDX.err!=='guestQuota')TDX.err=null;tdxRefresh(true)};
+$('#btnTdxSave').onclick=()=>{CRED.id=$('#tdxId').value.trim();CRED.secret=$('#tdxSecret').value.trim();CRED.remember=$('#tdxRemember').checked;saveCred();
+  if(CRED.id&&CRED.secret){S.tdxAuth='key';saveLS()}TDX.err=null;TDX.next=0;syncPanel();if(S.src==='tdx')tdxRefresh(true)};
+$('#btnTdxForget').onclick=()=>{CRED.id=CRED.secret='';saveCred();$('#tdxId').value=$('#tdxSecret').value='';S.tdxAuth='guest';saveLS();TDX.err=null;TDX.next=0;syncPanel();if(S.src==='tdx')tdxRefresh(true)};
 $('#btnReset').onclick=()=>{if(!confirm('確定要把所有設定重設為預設值？'))return;S=Object.assign({},DEF);saveLS();applyClock();for(const d in DAY_CACHE)delete DAY_CACHE[d];TK.cur=-1;buildBoard();syncPanel()};
 // 全螢幕：iPhone 的 Safari 不支援網頁全螢幕，改提示「加入主畫面」
 const FS_OK=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled);
@@ -1124,14 +1245,33 @@ addEventListener('orientationchange',()=>setTimeout(fitStage,300));  // iOS 轉�
 /* =====================================================================
    12. 啟動
    ===================================================================== */
+// 設定與網址參數只接受已知的值，其他一律回到預設（網址可能被別人改過再分享）
+function sanitizeS(){
+  const pick=(k,ok)=>{if(!ok.includes(S[k]))S[k]=DEF[k]};
+  if(!SELECTABLE.includes(S.station)||!ST[S.station])S.station=DEF.station;
+  pick('mode',['platform','lobby','multi']);pick('src',['sim','tdx','scenario']);pick('scenario',Object.keys(SCEN));
+  pick('lobbyFilter',['all','N','S','plat']);pick('dirColor',['off','bar','underline']);pick('sort',['photo','sched','abnLast']);
+  pick('font',['web','sys']);pick('fx',['cut','fade']);pick('tickMode',['hold','flow']);pick('alertColor',['yellow','white']);
+  pick('dotColor',['white','yellow','green','red']);pick('tdxAuth',['guest','key']);pick('tdxUnknownPlat',['show','hide']);pick('clockMode',['real','custom']);
+  const P=platsOf(S.station);if(!P.includes(S.platform))S.platform=P[P.length>1?1:0];if(!P.includes(S.lobbyPlat))S.lobbyPlat=P[0];
+  for(const k of NUMK){const v=Number(S[k]);S[k]=Number.isFinite(v)&&v>=0?v:DEF[k]}
+  if(![1,5,30,120].includes(Number(S.clockSpeed)))S.clockSpeed=1;
+  for(const k of ['ticker','tickerEn'])if(typeof S[k]!=='string')S[k]=DEF[k];
+  for(const k in DEF)if(typeof DEF[k]==='boolean')S[k]=!!S[k];
+  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(String(S.clockStart)))S.clockStart=DEF.clockStart;
+  if(!['zh','en'].includes(LOCK.lang))LOCK.lang=null;
+  if(!Number.isFinite(LOCK.tickx))LOCK.tickx=null;
+}
+sanitizeS();
+loadCred();
 applyClock();
 alignCycle();
 if(LOCK.lang)LANG=LOCK.lang;else LANG=langAt();
 buildBoard();
 requestAnimationFrame(tickerFrame);
 setInterval(()=>{updateClock();setLang(langAt());render(false)},250);
-setInterval(()=>{if(S.src==='tdx')tdxRefresh(false)},30e3);
-if(S.src==='tdx')tdxRefresh(true);
+setInterval(tdxTick,15e3);
+if(S.src==='tdx')tdxRefresh(false);
 keepAwake();
 if(document.fonts){document.fonts.ready.then(()=>{render(true);TK.w=DOM.track.offsetWidth});document.fonts.addEventListener&&document.fonts.addEventListener('loadingdone',()=>{render(true);if(DOM.track)TK.w=DOM.track.offsetWidth})}
 const hint=$('#hint');
