@@ -917,11 +917,13 @@ function fitStage(){
   const st=frame.parentNode,L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz,vw=st.clientWidth||innerWidth,vh=st.clientHeight||innerHeight,s=Math.min(vw/W,vh/H);
   frame.style.transform=`translate(${(vw-W*s)/2}px,${(vh-H*s)/2}px) scale(${s})`;
 }
-function hdrLabels(cfg,L,lang){
+function hdrLabels(cfg,L,lang,blkCol){
   const zh=lang==='zh',plat=cfg.mode==='platform',fs=zh?L.hdrFsZh:L.hdrFsEn;
   const timeL=plat?['l',L.box.x+L.box.w+18]:['c',L.time.x[cfg.mode]+(L===LM?92:110)];
+  // 月台型有色塊時車次、車種置中，中文標題也跟著置中在同一條中線上（英文標題的位置依照片 4）
+  const NB=zh&&blkCol&&L.no.blk,TB=zh&&blkCol&&L.type.blk;
   const items=[[zh?'時間':'Time',...timeL,200],[zh?'開往':'Dest.','l',L.dest.x[cfg.mode]+6,240],
-    [zh?'車次':'No.','r',L.no.xr+(zh?0:20),220],[zh?'車種':'Train Type','c',L.type.cx,330]];
+    NB?['車次','c',NB.cx,220]:[zh?'車次':'No.','r',L.no.xr+(zh?0:20),220],TB?['車種','c',TB.cx,330]:[zh?'車種':'Train Type','c',L.type.cx,330]];
   if(L===LM)items.push([zh?'經由':'Via','c',L.via.cx,160],[zh?'月台':'Plat.','c',L.plat.cx,140],[zh?'狀態':'Status','c',L.st.cx,240],[zh?'停靠站':'Stops','l',L.stops.x,300]);
   else items.push([zh?'狀態':'Status','c',L.st.cx,260],[zh?'備註':'Rmk.','l',L.rmk.x,240]);
   return items.map(([t,ax,x,w])=>cell(ax,x,w,span(esc(t),fs,'hl'))).join('');
@@ -1004,9 +1006,9 @@ function render(force){
   if(!force&&sig===renderedSig)return;
   renderedSig=sig;
   if(src()==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&model[0]&&!TDX.stops[model[0].no])tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
-  DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
-  if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
   const blkCol=model.some(m=>(TYPES[m.type]||TYPES.LOCAL).blk);
+  DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG,blkCol);
+  if(DOM.pbox)DOM.pbox.textContent=cfg.platform;
   DOM.rows.forEach((r,i)=>{r.innerHTML=rowHTML(model[i],cfg,L,LANG,blkCol)});
   fitCells(DOM.scr);
   if(DOM.pbox){const sp=DOM.pbox;sp.style.fontSize=(String(cfg.platform).length>2?Math.round(L.box.fs*.75):L.box.fs)+'px'}
