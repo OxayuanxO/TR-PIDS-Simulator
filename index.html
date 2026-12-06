@@ -800,7 +800,8 @@ function liveStatus(e,now,cfg){
   let b=OVR[e.id]||e.base;
   if(b.k==='gone')return{k:'gone',eff:e.sched};
   if(DISRUPT&&e.sched>=DISRUPT.from&&e.sched<=DISRUPT.to)b=(hash32(e.id)%3===0)?{k:'cancel'}:{k:'uncertain',res:1e9};
-  const reveal=b.force||e.man||now>=e.sched-cfg.revealMin*60e3;
+  // 「誤點提前顯示」只給模擬器用（模擬的誤點事先就排好了）；TDX 是真實資料，車站看板顯示多少就顯示多少
+  const reveal=b.force||e.man||e.real||now>=e.sched-cfg.revealMin*60e3;
   switch(b.k){
     case 'cancel':return{k:'cancel',eff:e.sched,until:e.sched+cfg.cancelRetain*60e3};
     case 'uncertain':{const ra=e.sched+b.res*60e3;
@@ -1212,9 +1213,9 @@ function setLang(l){if(l!==LANG){LANG=l;render(true)}}  // 中英文頁直接切
    ・免費會員金鑰：每分鐘 5 次、每月約 4,500 次 → 預設每 3 分鐘更新，本機限制每分鐘最多 4 次
    ・Token 端點：每個 IP 每分鐘 20 次；token 有效一天，快取起來重複使用
    ===================================================================== */
-function mapTdxType(name){
-  name=name||'';
-  if(/普悠瑪/.test(name))return'PUYUMA';if(/太魯閣/.test(name))return'TAROKO';if(/環島之星/.test(name))return'FORMOSA';
+function mapTdxType(name,en){
+  name=name||'';en=en||'';
+  if(/普悠瑪/.test(name))return'PUYUMA';if(/太魯閣/.test(name))return'TAROKO';if(/環島之星/.test(name)||/Formosa/i.test(en))return'FORMOSA';
   if(/鳴日/.test(name))return'FUTURE';if(/藍皮/.test(name))return'BLUE';if(/3000/.test(name))return'TC3000';
   if(/自強/.test(name))return'TC';if(/莒光/.test(name))return'CK';if(/區間快/.test(name))return'FAST';
   if(/普快|普通/.test(name))return'ORD';return'LOCAL';
@@ -1288,7 +1289,7 @@ function parseTdxTimetable(j){
   for(const b of blocks){
     const list=b.TimeTables||b.Timetables||b.TimeTable||(b.TrainNo?[b]:[]);
     for(const t of list){if(!cleanNo(t.TrainNo))continue;out.push({no:cleanNo(t.TrainNo),dir:Number(t.Direction!=null?t.Direction:b.Direction)||0,
-      type:mapTdxType(nm(t,'TrainTypeName')),dest:nm(t,'DestinationStationName')||nm(t,'EndingStationName'),
+      type:mapTdxType(nm(t,'TrainTypeName'),nmEn(t,'TrainTypeName')),dest:nm(t,'DestinationStationName')||nm(t,'EndingStationName'),
       destEn:nmEn(t,'DestinationStationName')||nmEn(t,'EndingStationName'),dep:t.DepartureTime||t.ArrivalTime,arr:t.ArrivalTime||null,arrOnly:!t.DepartureTime})}
   }
   return out;
@@ -1296,14 +1297,15 @@ function parseTdxTimetable(j){
 function parseTdxLive(j){
   const list=j&&(j.StationLiveBoards||j.TrainLiveBoards)||(Array.isArray(j)?j:[]);const o={};
   for(const t of list){if(!cleanNo(t.TrainNo))continue;o[cleanNo(t.TrainNo)]={delay:Math.max(0,Math.min(999,Math.round(Number(t.DelayTime)||0))),plat:cleanPlat(t.Platform),rs:t.RunningStatus,
-    line:t.TripLine===1?'山':t.TripLine===2?'海':'',dir:t.Direction,type:mapTdxType(nm(t,'TrainTypeName')),
+    line:t.TripLine===1?'山':t.TripLine===2?'海':'',dir:t.Direction,type:mapTdxType(nm(t,'TrainTypeName'),nmEn(t,'TrainTypeName')),
     dest:nm(t,'EndingStationName'),destEn:nmEn(t,'EndingStationName'),dep:t.ScheduleDepartureTime||t.ScheduledDepartureTime||t.ScheduleArrivalTime}}
   return o;
 }
 // TrainLiveBoard：列車目前所在車站與狀態（TrainStationStatus 0＝進站中、1＝在站上、2＝已離站）
 function parseTdxPos(j){
   const list=j&&(j.TrainLiveBoards||j.LiveBoards)||(Array.isArray(j)?j:[]);const o={};
-  for(const t of list){if(t&&cleanNo(t.TrainNo))o[cleanNo(t.TrainNo)]={st:String(t.StationID||''),s:Number(t.TrainStationStatus)}}
+  for(const t of list){if(t&&cleanNo(t.TrainNo))o[cleanNo(t.TrainNo)]={st:String(t.StationID||''),s:Number(t.TrainStationStatus),
+    delay:Math.max(0,Math.min(999,Math.round(Number(t.DelayTime)||0)))}}
   return o;
 }
 // 首列列車的沿途停靠站（跑馬燈用）：DailyTrainTimetable/Today/TrainNo/{車次}
@@ -1323,14 +1325,18 @@ function parseAlerts(j){
   const list=j&&j.Alerts||(Array.isArray(j)?j:[]);
   return list.filter(a=>a&&(a.Title||a.Description)&&Number(a.Status)!==1&&!/營運正常|恢復正常/.test(nm(a,'Title'))).slice(0,4).map(a=>[nm(a,'Title'),nm(a,'Description')].filter(Boolean).join('：').replace(/\s+/g,' ').slice(0,180));
 }
+// 環島之星固定是 1、2 次（照片 4：1 次 Formosa Express）。TDX 的車種名稱沒寫「環島之星」，原本會被當成自強號，所以用車次補正
+// （放在這裡而不是解析時，今天已經存在本機的時刻表也會一起更正）
+const TYPE_BY_NO={'1':'FORMOSA','2':'FORMOSA'};
 function tdxEntries(now){
   const out=[],seen=new Set(),dk=dateKey(now);
   const mk=(no,o,lv)=>{const sched=hm2ms(o.dep,now);if(sched==null)return;
-    const id='tdx/'+dk+'/'+no;let base={k:'ok'};
+    const id='tdx/'+dk+'/'+no,p=TDX.pos[no],type=TYPE_BY_NO[no]||o.type;let base={k:'ok'};
     if(lv){if(lv.rs===2)base={k:'cancel'};else if(lv.delay>0)base={k:'delay',d:lv.delay}}
-    const p=TDX.pos[no],me=ST[C().station],arr=o.arr?hm2ms(o.arr,now):null;
+    else if(p&&p.delay>0)base={k:'delay',d:p.delay}; // 車站即時看板還沒列到這班車：用列車位置資料的誤點（有開「列車位置」時）
+    const me=ST[C().station],arr=o.arr?hm2ms(o.arr,now):null;
     const pos=p?(p.st===String(me&&me.id)&&(p.s===0||p.s===1)):null; // 有位置資料：只有「在本站進站中／在站上」才亮圓點
-    out.push({id,no,type:o.type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,arr:arr!=null&&arr<=sched?arr:null,pos,term:!!o.arrOnly,plat:lv&&lv.plat||TDX.plat[no]||null,cars:TYPES[o.type].cars,
+    out.push({id,real:true,no,type,dir:o.dir,dest:o.dest,destEn:o.destEn,sched,arr:arr!=null&&arr<=sched?arr:null,pos,term:!!o.arrOnly,plat:lv&&lv.plat||TDX.plat[no]||null,cars:TYPES[type].cars,
       line:lv&&lv.line||'',after:[],base})};
   for(const t of TDX.tt){seen.add(t.no);mk(t.no,t,TDX.live[t.no])}
   for(const no in TDX.live)if(!seen.has(no)){const lv=TDX.live[no];mk(no,lv,lv)}
@@ -1426,7 +1432,7 @@ function syncPanel(){
   show('#grpAuto',!man);show('#grpMan',man);
   show('#grpSim',S.src==='sim');show('#grpTdx',S.src==='tdx');
   show('#noteScenUrl',s==='scenario');
-  show('#grpRules',!man||S.manClock);show('#rowReveal',!man);
+  show('#grpRules',!man||S.manClock);show('#rowReveal',!man&&S.src!=='tdx');
   show('#grpOpSim',!man&&S.src==='sim');
   show('#btnOpClear',!man);
   show('#rowManAuto',man);
