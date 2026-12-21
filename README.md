@@ -184,3 +184,13 @@ index.html?scenario=photo2&freeze=1
 - 右下角時鐘是方正的七段式字形，用 SVG 重畫，不依賴字型
 
 詳細的研究過程、來源與哪些地方是推測，請看 [RESEARCH.md](RESEARCH.md)。
+
+## 授權
+
+本專案的程式碼與文件以 [MIT License](LICENSE) 授權，可以自由使用、修改、散布，包括商業用途，只要保留著作權聲明與授權條款。
+
+不在這個授權範圍內的東西：
+
+- **TDX 資料**：屬於交通部 TDX 運輸資料流通服務平臺，使用時請遵守 TDX 服務條款並標示資料來源
+- **網頁字型**：Noto Sans、Noto Sans TC 由 Google Fonts 載入，採 SIL Open Font License，本專案沒有附帶字型檔
+- **臺鐵名稱與看板樣式**：「臺鐵」等名稱屬於原權利人。本專案是非官方的模擬器，與國營臺灣鐵路股份有限公司無關；畫面全部用 HTML／CSS／SVG 重畫，沒有使用照片或官方圖檔
