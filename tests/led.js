@@ -1,6 +1,6 @@
-// 經典款式（白框 LED）：和示意圖逐點比對、設定、輪流顯示、跑馬燈長時間、字庫載不到、TDX 惡意資料
+// 經典看板（白框 LED）：月台型和示意圖逐點比對、大廳型的欄位、設定、輪流顯示、跑馬燈長時間、字庫載不到、TDX 惡意資料
 // 用法：node tests/led.js
-const {chromium,open,ok,done,ROOT,LS,fs,path}=require('./lib'),os=require('os');
+const {chromium,open,ok,done,pick,ROOT,LS,fs,path}=require('./lib'),os=require('os');
 const led=o=>Object.assign({panel:'led',ctl:'manual',clockMode:'custom',clockStart:'2026-12-05T10:05',clockSpeed:0},o);
 const lit=p=>p.waitForFunction(()=>LED.ready&&LED.strips[0].cols.some(x=>x));
 // 某一列在 [起點, 寬] 範圍內：頭尾亮著的點、用到的顏色
@@ -16,19 +16,37 @@ async 示意圖(b){const p=await open(b,'&scenario=led1&freeze=1&bezel=0',{viewp
 async 設定(b){const p=await open(b,'',{settings:{mode:'multi',station:'彰化'},viewport:{width:1500,height:900}}),reqs=[];
   ok('舊設定檔沒有看板樣式：維持新式',await p.evaluate(()=>S.panel+C().mode+!!DOM.led)==='barmultifalse');
   ok('新式看板不載入 LED 字庫',await p.evaluate(()=>!window.LED_FONT&&![...document.scripts].some(s=>/led-font/.test(s.src))));
-  await p.evaluate(()=>openPanel(true));await p.selectOption('[data-k=panel]','led');await lit(p);
-  ok('切到經典款式：兩列，只改看板、不動版型設定',await p.evaluate(()=>[S.mode,C().mode,DOM.rows.length,!!DOM.led].join())==='multi,platform,2,true');
-  ok('用不到的設定藏起來',await p.evaluate(()=>['#rowMode','#rowLobbyF','#rowFont','#rowDotColor','#grpLang','#grpOpLang'].every(q=>$(q).classList.contains('hide'))&&!$('#rowPlat').classList.contains('hide')&&!$('#rowBoxPos').classList.contains('hide')));
-  const x=()=>p.evaluate(()=>[parseFloat(DOM.track.style.left),parseFloat(DOM.clock.style.left)].join());const l=await x();await p.selectOption('[data-k=boxPos]','right');const r=await x();ok('月台欄移到右邊',l==='386,71'&&r==='67,1567',[l,r]);
+  await p.evaluate(()=>{S.panel='led';buildBoard()});ok('舊設定檔的經典款式配大型多列：當作月台型',await p.evaluate(()=>[S.mode,C().mode,DOM.rows.length].join())==='multi,platform,2');
+  await p.evaluate(()=>{S.panel='bar';buildBoard();openPanel(true)});await pick(p,'board','led/platform');await lit(p);
+  ok('切到經典月台型：兩列',await p.evaluate(()=>[S.mode,C().mode,DOM.rows.length,!!DOM.led].join())==='platform,platform,2,true');
+  ok('用不到的設定藏起來',await p.evaluate(()=>['#rowLobbyF','#rowLobbyP','#rowFont','#rowDotColor','#grpLang','#grpOpLang'].every(q=>$(q).classList.contains('hide'))&&!$('#rowPlat').classList.contains('hide')&&!$('#rowBoxPos').classList.contains('hide')));
+  const x=()=>p.evaluate(()=>[parseFloat(DOM.track.style.left),parseFloat(DOM.clock.style.left)].join());const l=await x();await pick(p,'boxPos','right');const r=await x();ok('月台欄移到右邊',l==='386,71'&&r==='67,1567',[l,r]);
   await p.locator('body').click({position:{x:40,y:40}});await p.keyboard.press('l');await p.waitForTimeout(600);ok('班次固定中文',/[\u4e00-\u9fff]/.test(await p.textContent('.rowin'))&&await p.evaluate(()=>LANG)==='zh');
   await p.reload();await lit(p);ok('重新整理後保留',await x()===r);
   await p.evaluate(()=>openPanel(true));await p.click('#tabs [data-tab=misc]');const[dl]=await Promise.all([p.waitForEvent('download'),p.click('#btnExport')]),f=path.join(os.tmpdir(),'pids-led.json');await dl.saveAs(f);
   await p.click('#btnReset');await p.waitForTimeout(200);ok('重設後回到新式',await p.evaluate(()=>S.panel+!!DOM.led+!!$('#track').style.transform)==='barfalsetrue');
-  await p.setInputFiles('#fileImport',f);await lit(p);ok('匯出再匯入',await p.evaluate(()=>S.panel+S.mode+S.boxPos)==='ledmultiright');
+  await p.setInputFiles('#fileImport',f);await lit(p);ok('匯出再匯入',await p.evaluate(()=>S.panel+S.mode+S.boxPos)==='ledplatformright');
   fs.writeFileSync(f,JSON.stringify({app:'tr-pids-simulator',panel:'<img src=x onerror=PWN=1>'}));await p.setInputFiles('#fileImport',f);await p.waitForTimeout(300);fs.unlinkSync(f);ok('不認得的樣式回到新式',await p.evaluate(()=>S.panel+(window.PWN||0))==='bar0');
-  await p.click('#tabs [data-tab=trains]');await p.click('.seg label:nth-child(2)');await p.selectOption('#selPreset','led1');await lit(p);ok('載入經典款式場景',await p.evaluate(()=>S.panel+C().platform+DOM.rows[0].textContent)==='led2A418 台東 11:55 晚3分');
-  await p.selectOption('#selPreset','photo5');await p.waitForTimeout(200);ok('載入照片 5 會換回新式',await p.evaluate(()=>S.panel+S.mode+!!DOM.led)==='barplatformfalse');
+  await p.click('[data-scene=led1]');await lit(p);ok('載入經典款式場景',await p.evaluate(()=>S.panel+C().platform+DOM.rows[0].textContent)==='led2A418 台東 11:55 晚3分');
+  await p.click('[data-scene=led2]');await lit(p);ok('載入大廳型場景',await p.evaluate(()=>S.panel+C().mode+C().lobbyFilter+DOM.rows.length)==='ledlobbyN5');
+  await p.click('[data-scene=photo5]');await p.waitForTimeout(200);ok('載入照片 5 會換回新式',await p.evaluate(()=>S.panel+S.mode+!!DOM.led)==='barplatformfalse');
   ok('設定：沒有程式錯誤',!p.errs.length,p.errs)},
+async 大廳型(b){let p=await open(b,'&scenario=led2&freeze=1',{viewport:{width:1948,height:926}});await lit(p);await p.waitForTimeout(300);
+  const txt=await p.evaluate(()=>DOM.rows.map(r=>r.textContent.trim().replace(/\s+/g,' ')).join('|'));
+  ok('大廳型照片情境的文字',txt==='136 南港 山線 普悠瑪 17:25 2A 晚6分|2234 基隆 山線 區間 17:33 2A 晚6分|2623 豐原 山線 區間 17:39 2A 晚7分|2042 七堵 山線 區間快 17:51 2A 晚4分|148 七堵 山線 新自強 17:56 2A 準 點',txt);
+  // 照片量到的欄位位置：車次 8、開往在 48～96 置中、經由 104、車種在 144～192 置中、時間 200、月台 248、備註靠左 272 或靠右到 319
+  const F=[];for(const[x,w]of[[0,8],[8,40],[48,48],[104,32],[144,48],[200,40],[248,24],[272,48]])F.push(await field(p,1,x,w));
+  ok('大廳型的欄位位置和顏色',F.map(f=>f.c).join('|')==='|1|2|1|3|1|3|2'&&F[1].a>=8&&F[1].a<=10&&F[2].a>=56&&F[2].b<=88&&F[3].a>=104&&F[3].b<=136&&F[4].a>=152&&F[4].b<=184&&F[5].a<=202&&F[6].a<=250&&F[7].b>=317,F);
+  ok('大廳型：準點靠左、進站圓點是紅色',(await field(p,4,272,48)).a<276&&(await field(p,0,0,8)).c==='3');
+  ok('大廳型照片情境：沒有程式錯誤',!p.errs.length,p.errs);
+  p=await open(b,'',{settings:{panel:'led',mode:'lobby',station:'臺南',lobbyFilter:'all',clockMode:'custom',clockStart:'2027-01-12T08:10'},viewport:{width:1500,height:900}});await lit(p);await p.evaluate(()=>openPanel(true));
+  const dir=()=>p.evaluate(()=>[C().lobbyFilter,DOM.scr.textContent.includes('South'),LED.model.map(m=>m.dest).join()]);const n=await dir();await pick(p,'lobbyFilter','S');await p.waitForTimeout(200);const s=await dir();
+  ok('切換北上、南下：班次和牌子都換',n[0]==='N'&&!n[1]&&s[0]==='S'&&s[1]&&n[2]!==s[2],[n,s]);
+  const via=await p.evaluate(()=>[['2623','臺中'],['2623','清水'],['2600','臺中'],['2600','沙鹿']].map(([no,n])=>{const r=RUNS.find(r=>r.no===no),a=r.st.slice(r.st.indexOf(n));return lineAhead(a,r.line)+southAt(n,a[1],r.dir)}).join());
+  ok('成追線的車：過了成追線寫接下來的山線或海線，方向看實際往哪開',via==='山0,成追1,成追1,海0',via);
+  await pick(p,'board','bar/lobby');await p.waitForTimeout(150);ok('換回新式大廳型',await p.evaluate(()=>S.panel+C().mode+DOM.rows.length+!!DOM.led)==='barlobby2false');
+  await pick(p,'board','led/lobby');await p.waitForTimeout(150);await pick(p,'board','led/platform');await lit(p);ok('兩種經典看板互換',await p.evaluate(()=>[LED.L===LLED,LED.strips.length,LED.strips[0].cols.length].join())==='true,3,224');
+  ok('切換方向：沒有程式錯誤',!p.errs.length,p.errs)},
 async 各欄(b){const man=(...a)=>led({man:a.map((o,i)=>Object.assign({t:'10:2'+i,no:'10'+i,type:'LOCAL',dest:'嘉義'},o))});
   let p=await open(b,'',{settings:man({st:'delay',d:3,dots:true},{})});await lit(p);let f=await field(p,0,176,48),g=await field(p,1,176,48);
   ok('晚 3 分靠右、準點靠左，都是黃字',f.a>=184&&f.b>=222&&f.c==='2'&&g.a>=176&&g.a<180&&g.b<216&&g.c==='2',[f,g]);

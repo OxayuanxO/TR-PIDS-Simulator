@@ -11,4 +11,6 @@ async function open(b,query='',{settings,viewport={width:1948,height:568},url=PA
   await p.goto(url+'?nohint'+query);await ready();
   if(settings){await p.evaluate(([k,v])=>{localStorage.clear();localStorage.setItem(k,v)},[LS,JSON.stringify(settings)]);await p.reload();await ready()}
   return p}
-module.exports={chromium,ROOT,PAGE,LS,ok,done,open,fs,path};
+// 按設定面板裡「幾選一」的按鈕：k 是設定名稱、v 是值
+const pick=(p,k,v)=>p.click(`#panel label:has([data-k="${k}"][value="${v}"])`);
+module.exports={chromium,ROOT,PAGE,LS,ok,done,open,pick,fs,path};
