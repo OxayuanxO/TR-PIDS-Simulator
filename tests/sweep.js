@@ -18,7 +18,11 @@ const part=async i=>{const p=await open(b,'&time=2027-01-12T08:10',{viewport:{wi
         if(!LED.font)bad.push(['LED 字庫沒有載入']);if(/undefined|NaN|null/.test(all))bad.push([n,nm,'undefined',all]);
         for(const c of all)if(!/\s/.test(c)&&!LED_DIGIT[c]&&!LED.font.has(c))bad.push([n,nm,'字庫沒有',c]);
         for(const m of LED.model){if(K.type&&!LED_TYPE[m.type])bad.push([n,nm,'沒有車種寫法',m.type]);if(K.via&&southAt(n,m.after[0],m.dir)!==(f==='S'?1:0)&&!m.term)bad.push([n,nm,'方向不對',m.no]);
-          for(const [t,w] of [[m.no,K.no[1]],[ledDest(m),K.dest[1]],[m.time,K.time[1]],...(K.via?[[ledVia(m),K.via[1]],[LED_TYPE[m.type]||'',K.type[1]],[m.plat||'',K.plat[1]]]:[]),...ledNotes(m).map(x=>[x[0],K.rmk[1]])]){cells++;if(ledPages(t,w).length>1)bad.push([n,nm,'一頁放不下',t])}}}
+          for(const en of [false,true]){LANG=en?'en':'zh';for(const f of ledCells(m,en)){cells++;const [lo,hi]=ledRange(f.k,en);
+            if(en&&/[\u4e00-\u9fff]/.test(f.t))bad.push([n,nm,'英文頁有中文',f.t]);
+            if(f.pages.length>(en?(f.k==='dest'?1:2):f.k==='rmk'?2:1))bad.push([n,nm,'分太多頁',f.t]);
+            for(const [t] of f.pages)if((f.slim?ledSlimText(t):ledText(t,f.own)).length>hi-lo)bad.push([n,nm,'超出欄位',t])}}}
+        LANG='zh'}
       S.panel='bar';buildBoard();
       if(/undefined|NaN/.test([...stopsMsgs('zh'),...stopsMsgs('en')].map(x=>x.t).join()))bad.push([n,'跑馬燈'])}
     return{n:names.length,boards,cells,bad}},[i,N]);return{...r,errs:p.errs}};

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""從 GNU Unifont 的臺灣字形版挑出經典款式（白框 LED）看板要用的字，寫成 led-font.js。
+"""從 GNU Unifont 的臺灣字形版挑出經典看板（白框 LED）要用的字，寫成 led-font.js。
 
 用法：python3 tools/build_led_font.py
   只用標準函式庫，會從 unifoundry.com 下載字形和授權條款。index.html 用到新的中文字時重跑一次就好。
@@ -54,7 +54,7 @@ def main():
         data[w] += bytes.fromhex(h)
     q = lambda a: ''.join(a).replace('\\', '\\\\').replace("'", "\\'")
     b = lambda d: base64.b64encode(d).decode('ascii')
-    out = (f'/* 經典款式（白框 LED）看板的 16 點點陣字，tools/build_led_font.py 產生，不要手改。\n'
+    out = (f'/* 經典看板（白框 LED）的 16 點點陣字，tools/build_led_font.py 產生，不要手改。\n'
            f'   字形取自 GNU Unifont {VER}（unifont_t，臺灣字形版），只挑出要用的字、改成這個檔案的格式，字形沒有改。\n'
            f'   這個檔案採 SIL Open Font License 1.1，不是本專案的 MIT License。\n\n{COPYRIGHT}\n\n{ofl}\n*/\n'
            f"window.LED_FONT={{w8:'{q(chars[8])}',\nd8:'{b(data[8])}',\nw16:'{q(chars[16])}',\nd16:'{b(data[16])}'}};\n")

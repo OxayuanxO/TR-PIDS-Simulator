@@ -1,4 +1,4 @@
-/* 經典款式（白框 LED）看板的 16 點點陣字，tools/build_led_font.py 產生，不要手改。
+/* 經典看板（白框 LED）的 16 點點陣字，tools/build_led_font.py 產生，不要手改。
    字形取自 GNU Unifont 18.0.02（unifont_t，臺灣字形版），只挑出要用的字、改成這個檔案的格式，字形沒有改。
    這個檔案採 SIL Open Font License 1.1，不是本專案的 MIT License。
 

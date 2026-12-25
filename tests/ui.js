@@ -4,7 +4,7 @@ const rows=p=>p.evaluate(()=>boardModel(nowMs()).map(m=>({no:m.no,dest:m.dest,st
 const jobs={
 async 選看板與車站(b){const p=await open(b,'',{viewport:{width:1280,height:800},settings:{clockMode:'custom',clockStart:'2027-01-12T08:10'}});await p.keyboard.press('s');
   const got=[];for(const v of['bar/lobby','bar/multi','led/platform','led/lobby','bar/platform']){await pick(p,'board',v);await p.waitForTimeout(150);got.push(await p.evaluate(()=>[S.panel,S.mode,DOM.rows.length,...['#rowPlat','#rowLobbyF','#rowBoxPos','#grpLang','#rowFont'].map(q=>+!$(q).classList.contains('hide'))].join()))}
-  ok('五種看板：列數和對應的設定',got.join('|')==='bar,lobby,2,0,1,0,1,1|bar,multi,8,0,0,0,1,1|led,platform,2,1,0,1,0,0|led,lobby,5,0,1,0,0,0|bar,platform,2,1,0,1,1,1',got);
+  ok('五種看板：列數和對應的設定',got.join('|')==='bar,lobby,2,0,1,0,1,1|bar,multi,8,0,0,0,1,1|led,platform,2,1,0,1,1,0|led,lobby,5,0,1,0,1,0|bar,platform,2,1,0,1,1,1',got);
   const st=async(t,k)=>{await p.click('#stFind');await p.fill('#stFind',t);for(const x of k)await p.keyboard.press(x);await p.waitForTimeout(80);return p.evaluate(()=>S.station+'/'+$('#stFind').value+'/'+$('#stList').hidden)};
   const s=[await st('台中',['Enter']),await st('hualien',['Enter']),await st('1000',['Enter']),await st('不存在的站',['Enter','Escape']),await st('',['ArrowDown','Enter']),await st('高雄',['Escape'])];
   ok('找車站：站名、英文、站碼、上下鍵、取消',s[0]==='臺中/臺中 Taichung/true'&&s[1]==='花蓮/花蓮 Hualien/true'&&s[2]==='臺北/臺北 Taipei/true'&&s[3]===s[2]&&!s[4].startsWith('臺北')&&s[4].endsWith('/true')&&s[5]===s[4],s);
