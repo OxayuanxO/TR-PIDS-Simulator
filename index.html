@@ -206,6 +206,7 @@ body.idle,body.idle *{cursor:none!important}
         <option value="multi">大型多列　八班</option></select></label>
       <label id="rowPlat"><span>月台</span><select data-k="platform" id="selPlat"></select></label>
       <label id="rowManPlat"><span>月台</span><input type="text" data-k="manPlat" maxlength="4" autocomplete="off" spellcheck="false" autocapitalize="characters"></label>
+      <label id="rowBoxPos"><span>月台號碼位置</span><select data-k="boxPos"><option value="left">左上角</option><option value="right">右上角</option></select></label>
       <label id="rowLobbyF"><span>大廳顯示</span><select data-k="lobbyFilter">
         <option value="all">全部班次</option><option value="N">北上</option><option value="S">南下</option><option value="plat">指定月台</option></select></label>
       <label id="rowLobbyP"><span>指定月台</span><select data-k="lobbyPlat" id="selLobbyPlat"></select></label>
@@ -666,7 +667,7 @@ const BUILTIN=OLD_DEF_MSGS.concat([
   ['嚴禁攜帶易燃、易爆等危險物品進入車站及搭乘列車。','Flammable, explosive and other dangerous goods are not permitted in stations or on trains.'],
 ].map(([zh,en])=>({zh,en,c:'w'}))).map((m,i)=>Object.assign(m,{id:['welcome','tour','fraud','market','smoke','alight','priority','bag','escalator','danger'][i]}));
 const BUILTIN_ZH=new Set(BUILTIN.map(m=>m.zh));
-const DEF={ctl:'auto',station:'臺南',mode:'platform',platform:'1B',manPlat:'1B',lobbyFilter:'all',lobbyPlat:'2A',
+const DEF={ctl:'auto',station:'臺南',mode:'platform',platform:'1B',manPlat:'1B',boxPos:'left',lobbyFilter:'all',lobbyPlat:'2A',
   zhSec:8,enSec:8,msgs:[],msgOff:[],tickSpeed:150,tkGap:4,manAuto:true,
   dotColor:'white',dotLead:90,font:'web',bezel:true,wake:TOUCH,
   src:'sim',scenario:'photo4',tdxAuth:'guest',tdxEvery:3,tdxPos:false,tdxUnknownPlat:'show',
@@ -703,6 +704,7 @@ function C(){ // 生效設定（情境模式會覆寫車站/版型等；手動�
   const sc=SC(),o=Object.assign({},S);
   for(const k of ['station','mode','platform','lobbyFilter','lobbyPlat','cancelRetain'])if(sc[k]!=null)o[k]=sc[k];
   if(!sc.lobbyFilter)o.lobbyFilter='all';
+  o.boxPos='left'; // 照片 1、4、5 的月台方塊都在左上角
   return o;
 }
 function applyClock(){
@@ -892,7 +894,7 @@ function buildBoard(){
   const bandTop=(L.bandTop[cfg.mode]||0);
   let h=`<div class="band" style="top:${bandTop}px;height:${L.hdrH-bandTop}px"></div>`;
   h+=`<div class="dyn" id="hdr" style="position:absolute;left:0;right:0;top:${bandTop}px;height:${L.hdrH-bandTop}px"></div>`;
-  if(cfg.mode==='platform')h+=`<div class="pbox" id="pbox" style="left:${L.box.x}px;top:${L.box.y}px;width:${L.box.w}px;height:${L.box.h}px;font-size:${L.box.fs}px"></div>`;
+  if(cfg.mode==='platform')h+=`<div class="pbox" id="pbox" style="left:${cfg.boxPos==='right'?L.W-L.box.x-L.box.w:L.box.x}px;top:${L.box.y}px;width:${L.box.w}px;height:${L.box.h}px;font-size:${L.box.fs}px"></div>`;
   const rows=cfg.mode==='multi'?Array.from({length:LM.n},(_,i)=>[LM.rowTop+i*LM.rowH,LM.rowH]):L.rows;
   rows.forEach(([top,hh],i)=>{h+=`<div class="row ${i%2?'slate':'dark'}" style="top:${top}px;height:${hh}px"><div class="dyn rowin" style="position:absolute;inset:0"></div></div>`});
   const [tt,th]=L.tick;
@@ -1422,6 +1424,7 @@ function syncPanel(){
     :'自動：看板依模擬器的班表自己跑，可以在「操作」分頁製造誤點、停駛等狀況。';
   show('#rowPlat',S.mode==='platform'&&!man);
   show('#rowManPlat',S.mode==='platform'&&man);
+  show('#rowBoxPos',S.mode==='platform');
   show('#rowLobbyF',S.mode==='lobby'&&!man);
   show('#rowLobbyP',S.mode==='lobby'&&!man&&S.lobbyFilter==='plat');
   show('#rowDotLead',!man||S.manClock);
@@ -1458,7 +1461,7 @@ panel.addEventListener('change',ev=>{
   if(['pDelay','pUncertain','pCancel','tour'].includes(k))for(const d in DAY_CACHE)delete DAY_CACHE[d];
   if(['ctl','src','clockMode','clockStart','clockSpeed'].includes(k))applyClock();
   if(k==='ctl'||k==='src'){clearOps();TK.cur=-1}
-  if(['ctl','station','mode','platform','manPlat','src','bezel','lobbyFilter','lobbyPlat','manClock'].includes(k))buildBoard();
+  if(['ctl','station','mode','platform','manPlat','boxPos','src','bezel','lobbyFilter','lobbyPlat','manClock'].includes(k))buildBoard();
   if(k==='font'){applyStyleVars();setTimeout(()=>render(true),60)}
   if(k==='manAuto')TK.queue=[];
   if(k==='tkGap'&&DOM.track)tkMeasure();
@@ -1565,7 +1568,7 @@ $('#selPreset').onchange=ev=>{
   const sc=SCEN[ev.target.value];ev.target.value='';if(!sc)return;
   if(S.man.length&&!confirm('載入照片場景會取代目前的手動班表，並改掉車站、版型和時鐘，確定？'))return;
   const old=clone(S);UNDO=()=>{S=old;saveLS();applyAll()};
-  S.man=scenToMan(sc);S.station=sc.station;S.mode=sc.mode;S.manPlat=sc.platform||S.manPlat;S.manClock=false;
+  S.man=scenToMan(sc);S.station=sc.station;S.mode=sc.mode;S.manPlat=sc.platform||S.manPlat;S.boxPos='left';S.manClock=false;
   S.clockMode='custom';S.clockStart=sc.time;S.clockSpeed=1;
   sanitizeS();saveLS();applyAll();
 };
@@ -1749,7 +1752,7 @@ function sanitizeS(){
   pick('ctl',['auto','manual']);pick('mode',['platform','lobby','multi']);pick('scenario',Object.keys(SCEN));
   pick('src',URLP.has('scenario')?['scenario']:['sim','tdx']);
   pick('lobbyFilter',['all','N','S','plat']);pick('font',['web','sys']);
-  pick('dotColor',['white','yellow','green','red']);pick('tdxAuth',['guest','key']);pick('tdxUnknownPlat',['show','hide']);pick('clockMode',['real','custom']);
+  pick('boxPos',['left','right']);pick('dotColor',['white','yellow','green','red']);pick('tdxAuth',['guest','key']);pick('tdxUnknownPlat',['show','hide']);pick('clockMode',['real','custom']);
   // TDX 模式的月台以即時資料為準，不在內建清單裡的號碼也保留
   const P=platsOf(S.station),okP=v=>P.includes(v)||(S.src==='tdx'&&/^\d{1,2}[A-Z]?$/.test(v));if(!okP(S.platform))S.platform=P[P.length>1?1:0];if(!okP(S.lobbyPlat))S.lobbyPlat=P[P.length>2?2:0];
   S.manPlat=String(S.manPlat==null?'':S.manPlat).replace(/[^0-9A-Za-z]/g,'').toUpperCase().slice(0,4)||DEF.manPlat;
