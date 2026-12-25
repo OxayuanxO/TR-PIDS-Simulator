@@ -13,7 +13,7 @@
 <script>/* 加入主畫面用的圖示與 manifest：只在網站上載入（file:// 開啟時瀏覽器會擋 manifest） */
 if(/^https?:$/.test(location.protocol))for(const[r,h]of[['manifest','manifest.webmanifest'],['icon','icon-192.png'],['apple-touch-icon','apple-touch-icon.png']]){const l=document.createElement('link');l.rel=r;l.href=h;document.head.appendChild(l)}</script>
 <title>臺鐵新一代車站列車資訊顯示器（PIDS）模擬</title>
-<meta name="description" content="臺鐵 2026 年新式車站列車資訊顯示器的網頁模擬，可接 TDX 即時資料。非官方愛好者作品。">
+<meta name="description" content="臺鐵車站列車資訊看板的網頁模擬：2026 年新式看板與經典白框 LED 看板，可接 TDX 即時資料。非官方愛好者作品。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&family=Noto+Sans:wdth,wght@62.5..100,400..800&display=swap">
@@ -97,6 +97,12 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .track>span{white-space:pre}
 .tk-alert{color:var(--st-yellow)}.tk-red{color:var(--st-red)}
 .track .gap{display:inline-block}
+/* 經典款式：白框三色 LED。面板、印刷字、燈帶都是一般元素，燈珠畫在 canvas */
+.bezel.led{background:linear-gradient(#F7F2E8,#CFC7B8 45%,#B4AB9B);border-radius:9px;box-shadow:inset 0 0 0 1px #8F8779,inset 0 0 0 2px #FBF8F1}
+.screen.led{background:var(--lp);border-radius:4px}
+.screen.led>*{position:absolute;display:block}
+.lstrip{box-shadow:0 0 0 1.5px #1a1819,0 1px 0 2px rgba(255,255,255,.45)}
+.lclock svg{display:block;width:100%;height:100%;filter:drop-shadow(0 0 5px var(--lg))}
 @keyframes stopsScroll{0%,18%{transform:translateX(0)}82%,100%{transform:translateX(var(--dx))}}
 .stops>span{animation:stopsScroll var(--dur) linear infinite}
 
@@ -200,7 +206,10 @@ body.idle,body.idle *{cursor:none!important}
       <label><span>找車站</span><input type="text" id="stFind" autocomplete="off" spellcheck="false" placeholder="站名、英文或站碼"></label>
       <label><span>車站</span><select data-k="station" id="selStation"></select></label>
       <p class="note" id="stNote"></p>
-      <label><span>版型</span><select data-k="mode">
+      <label><span>看板樣式</span><select data-k="panel">
+        <option value="bar">新式　黑灰底（2026 年起換裝）</option>
+        <option value="led">經典　白框三色 LED</option></select></label>
+      <label id="rowMode"><span>版型</span><select data-k="mode">
         <option value="platform">月台型　兩班</option>
         <option value="lobby">大廳型　兩班</option>
         <option value="multi">大型多列　八班</option></select></label>
@@ -213,11 +222,11 @@ body.idle,body.idle *{cursor:none!important}
     </section>
     <section>
       <h2>外觀</h2>
-      <label><span>字型</span><select data-k="font">
+      <label id="rowFont"><span>字型</span><select data-k="font">
         <option value="web">Noto Sans TC／Noto Sans</option>
         <option value="sys">微軟正黑體／Segoe UI</option></select></label>
       <label><span>外框</span><input type="checkbox" data-k="bezel"></label>
-      <label><span>進站圓點顏色</span><select data-k="dotColor"><option value="white">白</option><option value="yellow">黃</option><option value="green">綠</option><option value="red">紅</option></select></label>
+      <label id="rowDotColor"><span>進站圓點顏色</span><select data-k="dotColor"><option value="white">白</option><option value="yellow">黃</option><option value="green">綠</option><option value="red">紅</option></select></label>
       <label id="rowDotLead"><span>進站前幾秒亮起</span><input type="number" min="0" max="1800" step="10" data-k="dotLead"><span class="unit">秒</span></label>
     </section>
   </div>
@@ -268,10 +277,11 @@ body.idle,body.idle *{cursor:none!important}
             <option value="photo2">照片 2　新臺南大廳 10:24</option>
             <option value="photo3">照片 3　新臺南大廳 10:23</option>
             <option value="photo4">照片 4　新臺南 1B 月台 10:19</option>
-            <option value="photo5">照片 5　新臺南 1B 月台 13:52</option></select>
+            <option value="photo5">照片 5　新臺南 1B 月台 13:52</option>
+            <option value="led1">經典款式　2A 月台 11:27</option></select>
           <button id="btnManClear">全部清除</button>
         </div>
-        <p class="note">載入照片場景會一併設定車站、版型、月台和時鐘。</p>
+        <p class="note">載入照片場景會一併設定車站、看板樣式、版型、月台和時鐘。</p>
       </section>
       <section>
         <div id="manList"></div>
@@ -307,7 +317,7 @@ body.idle,body.idle *{cursor:none!important}
       <div class="btns"><button data-op="disrupt">全線中斷</button></div>
       <p class="note">在所在車站附近的區間發生電車線故障，數小時內的班次停駛或開車未定，跑馬燈播出營運通阻。</p>
     </section>
-    <section>
+    <section id="grpOpLang">
       <h2>語言</h2>
       <div class="btns"><button data-op="zh">切到中文頁</button><button data-op="en">切到英文頁</button></div>
     </section>
@@ -315,6 +325,7 @@ body.idle,body.idle *{cursor:none!important}
       <h2>跑馬燈插播</h2>
       <textarea id="insText" rows="2" maxlength="600" spellcheck="false" placeholder="輸入訊息後按「立即播出」"></textarea>
       <label><span>字色</span><select id="insColor"><option value="w">白</option><option value="y">黃</option><option value="r">紅</option></select></label>
+      <p class="note noteLed">經典款式的跑馬燈只有紅字和黃字，選白字會顯示成紅字。</p>
       <div class="btns"><button id="btnIns">立即播出</button><button data-op="next">跳到下一則</button></div>
     </section>
     <section>
@@ -330,6 +341,7 @@ body.idle,body.idle *{cursor:none!important}
       <label><span>訊息之間空白</span><input type="number" min="0" max="20" step="0.5" data-k="tkGap"><span class="unit">個字寬</span></label>
       <label id="rowManAuto"><span>自動播報</span><input type="checkbox" data-k="manAuto"><span class="note">首列停靠站，以及停駛、開車未定的旅客須知</span></label>
       <p class="note">跑馬燈一直往左捲、不會停，訊息一則接一則。播放順序：異常通知 → 首列停靠站 → 自訂訊息 → 內建標語，每則中文後面接英文。{date} 會換成當天日期。</p>
+      <p class="note noteLed">經典款式會多播兩班車的開車時間、終點站和誤點情形。燈珠只有紅、綠、黃：平常是紅字，通告和選黃字的訊息是黃字，選白字會顯示成紅字。</p>
     </section>
     <section>
       <h2>內建標語</h2>
@@ -350,9 +362,9 @@ body.idle,body.idle *{cursor:none!important}
       <label><span>時間</span><select data-k="clockMode"><option value="real">現在時間</option><option value="custom">自訂</option></select></label>
       <label id="rowClkStart"><span>起始時間</span><input type="datetime-local" data-k="clockStart"></label>
       <label id="rowClkSpeed"><span>速度</span><select data-k="clockSpeed"><option value="0">停住</option><option value="1">1 倍</option><option value="2">2 倍</option><option value="5">5 倍</option><option value="10">10 倍</option><option value="30">30 倍</option><option value="60">60 倍</option><option value="120">120 倍</option></select></label>
-      <p class="note">時鐘影響看板右下角的時間，也決定模擬器和「跟著時鐘跑」的手動班表走到哪裡。</p>
+      <p class="note">時鐘影響看板上的時間，也決定模擬器和「跟著時鐘跑」的手動班表走到哪裡。</p>
     </section>
-    <section>
+    <section id="grpLang">
       <h2>中英文頁</h2>
       <label><span>中文頁</span><input type="number" min="0" max="600" step="1" data-k="zhSec"><span class="unit">秒</span></label>
       <label><span>英文頁</span><input type="number" min="0" max="600" step="1" data-k="enSec"><span class="unit">秒</span></label>
@@ -599,12 +611,17 @@ const SCEN={
   photo5:{station:'臺南',mode:'platform',platform:'1B',time:'2026-12-05T13:52',lang:'zh',ticker:null,
     trains:[{no:'3181',type:'LOCAL',dest:'潮州',t:'12:43',plat:'1B',st:{k:'delay',d:74},rmk:'-',dir:1},
             {no:'3187',type:'LOCAL',dest:'潮州',t:'13:01',plat:'1B',st:{k:'delay',d:61},rmk:'-',dir:1}]},
+  // 經典款式：作者提供的 2A 月台照片。照片沒寫站名，418 次在時刻表裡 11:51 從花蓮開車，推測是花蓮站
+  led1:{station:'花蓮',mode:'platform',platform:'2A',panel:'led',time:'2026-12-25T11:27',lang:'zh',ticker:4,tickx:6,
+    trains:[{no:'418',type:'TC3000',dest:'臺東',t:'11:55',plat:'2A',st:{k:'delay',d:3},dir:0},
+            {no:'6544',type:'LOCAL',dest:'玉里',t:'12:13',plat:'2A',dir:0}]},
 };
 const SCEN_TICKER=[
   '座席，串聯山嵐號或藍皮解憂號，走進花東縱谷、南迴微笑曲線，品味在地旬味餐點與特色甜品，在陽光灑落的風景裡放下忙碌，享受慢活鐵道旅程。',
   '品味在地旬味餐點與特色甜品，在陽光灑落的風景裡放下忙碌，享受慢活鐵道旅程。',
   '勿輕信不合理獲利、零風險之投資騙局，鐵路警察局臺中分局關心您，如有疑問請撥打165反詐騙諮詢專線。',
-  '將於115年12月5日（六）於太魯閣臺地登場，免費參加，邀請您一同共襄盛舉。'];
+  '將於115年12月5日（六）於太魯閣臺地登場，免費參加，邀請您一同共襄盛舉。',
+  '海外求職小心詐騙，請撥打165'];
 function scenEntries(sc){
   const day=tpeMidnight(parseTpe(sc.time));
   return sc.trains.map(t=>{const [h,m]=t.t.split(':').map(Number),id='sc/'+t.no;
@@ -667,7 +684,7 @@ const BUILTIN=OLD_DEF_MSGS.concat([
   ['嚴禁攜帶易燃、易爆等危險物品進入車站及搭乘列車。','Flammable, explosive and other dangerous goods are not permitted in stations or on trains.'],
 ].map(([zh,en])=>({zh,en,c:'w'}))).map((m,i)=>Object.assign(m,{id:['welcome','tour','fraud','market','smoke','alight','priority','bag','escalator','danger'][i]}));
 const BUILTIN_ZH=new Set(BUILTIN.map(m=>m.zh));
-const DEF={ctl:'auto',station:'臺南',mode:'platform',platform:'1B',manPlat:'1B',boxPos:'left',lobbyFilter:'all',lobbyPlat:'2A',
+const DEF={ctl:'auto',station:'臺南',panel:'bar',mode:'platform',platform:'1B',manPlat:'1B',boxPos:'left',lobbyFilter:'all',lobbyPlat:'2A',
   zhSec:8,enSec:8,msgs:[],msgOff:[],tickSpeed:150,tkGap:4,manAuto:true,
   dotColor:'white',dotLead:90,font:'web',bezel:true,wake:TOUCH,
   src:'sim',scenario:'photo4',tdxAuth:'guest',tdxEvery:3,tdxPos:false,tdxUnknownPlat:'show',
@@ -689,7 +706,7 @@ function saveLS(){try{const o={};for(const k in DEF)o[k]=S[k];if(o.src==='scenar
 // 網址參數（僅本次有效，方便截圖比對）：?scenario=photo2&lang=zh&freeze=1&mode=lobby&time=10:24
 const URLP=new URLSearchParams(location.search);
 const LOCK={lang:URLP.get('lang'),freeze:URLP.has('freeze'),tickx:URLP.has('tickx')?Number(URLP.get('tickx')):null,nohint:URLP.has('nohint')};
-for(const k of ['station','mode','platform','src','scenario','lobbyFilter','lobbyPlat','font'])if(URLP.has(k))S[k]=URLP.get(k);
+for(const k of ['station','panel','mode','platform','src','scenario','lobbyFilter','lobbyPlat','font'])if(URLP.has(k))S[k]=URLP.get(k);
 if(URLP.has('scenario')||URLP.has('src'))S.ctl='auto';
 if(URLP.has('scenario'))S.src='scenario';
 if(URLP.has('time')){const v=URLP.get('time');S.clockMode='custom';S.clockSpeed=1;S.clockStart=v.length<=5?dateKey(Date.now())+'T'+v:v}
@@ -698,15 +715,17 @@ const SC=()=>SCEN[S.scenario]||SCEN.photo4;
 // 實際的資料來源：scenario（網址指定的照片情境）、manual（手動班表）、sim、tdx
 const src=()=>S.src==='scenario'?'scenario':S.ctl==='manual'?'manual':S.src;
 function C(){ // 生效設定（情境模式會覆寫車站/版型等；手動模式的月台號碼可以自由填）
-  const s=src();
-  if(s==='manual')return Object.assign({},S,{platform:S.manPlat||'1'});
-  if(s!=='scenario')return S;
-  const sc=SC(),o=Object.assign({},S);
-  for(const k of ['station','mode','platform','lobbyFilter','lobbyPlat','cancelRetain'])if(sc[k]!=null)o[k]=sc[k];
-  if(!sc.lobbyFilter)o.lobbyFilter='all';
-  o.boxPos='left'; // 照片 1、4、5 的月台方塊都在左上角
-  return o;
+  const s=src();let o=S;
+  if(s==='manual')o=Object.assign({},S,{platform:S.manPlat||'1'});
+  else if(s==='scenario'){
+    const sc=SC();o=Object.assign({},S,{panel:sc.panel||'bar'});
+    for(const k of ['station','mode','platform','lobbyFilter','lobbyPlat','cancelRetain'])if(sc[k]!=null)o[k]=sc[k];
+    if(!sc.lobbyFilter)o.lobbyFilter='all';
+    o.boxPos='left'; // 照片 1、4、5 的月台方塊都在左上角
+  }
+  return o.panel==='led'?Object.assign({},o,{mode:'platform'}):o; // 經典款式只有月台型；用複本，不動使用者選的版型
 }
+const isLed=()=>C().panel==='led';
 function applyClock(){
   if(S.src==='scenario'){SIM.base=parseTpe(SC().time);SIM.speed=1}
   else if(S.clockMode==='custom'){SIM.base=parseTpe(S.clockStart)||Date.now();const v=Number(S.clockSpeed);SIM.speed=Number.isFinite(v)?v:1}
@@ -756,10 +775,29 @@ const L2P=Object.assign({},L2,{rows:[[100,164],[264,164]],tick:[428,112],hdrH:10
   hdrDestDx:-1,hdrNoDxEn:0,hdrRmkDx:-8,hdrFsEn:59,
   clip:[0,1632],clock:{x:1635,w:270,h:60,seg:{dw:.76,sw:.2,gap:.12,colW:.9,dotY:[.36,.76],oneFull:true}},tickFs:60,dots:{cx:40,r:13,gap:22},
   byLang:{en:{dest:{x:{platform:357},xr:640},no:{xr:897},type:{cx:1046},st:{cx:1410},rmk:{x:1620},hdrRmkDx:-7}}});
+// 經典款式（白框三色 LED 月台看板）：座標以面板左上角為原點，由作者照片與社頭站、彰化站的照片校正透視後量測。
+// 三條燈帶各 224×16 點，剛好 14 個全形字；每欄從 8 的倍數開始，全形字 16 點、半形字 8 點。跑馬燈的單位是「點」，不是 px
+const LLED={W:1920,H:645,led:true,dots:[224,16],pitch:6.55,
+  strip:{x:386,w:1467,h:105,y:[157,312,468]},                // 第一班、第二班、跑馬燈
+  col:{no:[8,56],dest:[64,56],time:[120,56],rmk:[176,48]},   // 各欄 [起始點, 寬]；0～7 點留給進站圓點
+  led:{g:'#27E898',y:'#FFEB78',r:'#FF332E',off:'#3B373A',base:'#2B282A'},
+  panel:{bg:'#E8E1D3',ink:'#1A1A1C',inkNo:'#141E2C'},
+  // 印刷字：[文字, 水平中心, 字面上緣, 字面高, 字重]，字面是照片量到的墨水範圍，不是 font-size
+  platNo:[191,13,157],plat:[['月台',187,196,80,500],['Plat.',187,291,66,700],['現在時刻',188,374,47,500],['Clock',185,431,24,700]],
+  hdr:[['車次','Train No.',516,522,240],['開往','Destination',909,908,305],['時間','Dep. Time',1303,1304,269],['備註','Remarks',1677,1678,242]], // 中文, 英文, 中文中心, 英文中心, 英文寬
+  hdrZh:[14,82],hdrEn:[103,37],                              // 標題中文字面、英文大寫字母的 [上緣, 高]
+  clock:{x:71,y:472,w:282,h:87,color:'#FF1F4B',bg:'#1C0A16'},
+  right:{plat:1496,strip:-319},                              // 月台欄在右邊（彰化站 3B）：整欄平移，左右邊距對調
+  pageMs:4000,clip:[0,224],tickFs:16};
+// 數字點陣：每個 6×12 點、筆畫 1 點寬、0 有斜線，放在 8×16 格子的第 3～14 列；由上到下每列一個位元組，最高位在左。
+// 依社頭站照片取樣、扣掉光暈後整理；5 沒取樣到，照同樣筆畫補畫
+const LED_DIGIT={'0':'30488c8c9494a4a4c4c44830','1':'2060a02020202020202020f8','2':'7088040404081020408080fc','3':'708804040870080404848870',
+  '4':'1828284848888888fc080808','5':'fc808080f088040404848870','6':'0810204040f0888484844830','7':'fc8404080808101010202020',
+  '8':'708884848870888484848870','9':'70888484848c740808102040',':':'000030300000000000303000'};
 // 依語言套用版面差異（目前只有月台型的英文頁）
 function LX(L,lang){const o=L.byLang&&L.byLang[lang];if(!o)return L;const n=Object.assign({},L);
   for(const k in o)n[k]=o[k]&&typeof o[k]==='object'&&!Array.isArray(o[k])?Object.assign({},L[k],o[k]):o[k];return n}
-const curL=()=>{const m=C().mode;return m==='multi'?LM:m==='platform'?L2P:L2};
+const curL=()=>{const c=C(),m=c.mode;return c.panel==='led'?LLED:m==='multi'?LM:m==='platform'?L2P:L2};
 
 /* =====================================================================
    8. 狀態引擎
@@ -888,6 +926,7 @@ function two(lines,fs,cls='',style=''){return`<span class="two ${cls}" style="fo
 function buildBoard(){
   const cfg=C(),L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz;
   frame.style.width=W+'px';frame.style.height=H+'px';
+  if(L.led){ledBuild(cfg,bz,W,H);return}
   frame.innerHTML=`<div class="bezel" style="width:${W}px;height:${H}px;${bz?'':'background:none;box-shadow:none'}"></div>
     <div class="screen${cfg.mode==='platform'?' lay-p':''}" id="scr" style="left:${bz}px;top:${bz}px;width:${L.W}px;height:${L.H}px"></div>`;
   const scr=$('#scr');
@@ -913,6 +952,7 @@ function applyStyleVars(){
 function fitStage(){
   const st=frame.parentNode,L=curL(),bz=S.bezel?BZ:0,W=L.W+2*bz,H=L.H+2*bz,vw=st.clientWidth||innerWidth,vh=st.clientHeight||innerHeight,s=Math.min(vw/W,vh/H);
   frame.style.transform=`translate(${(vw-W*s)/2}px,${(vh-H*s)/2}px) scale(${s})`;
+  if(L.led)ledFit(s);
 }
 function hdrLabels(cfg,L0,lang){
   const L=LX(L0,lang),zh=lang==='zh',plat=cfg.mode==='platform',fs=zh?L.hdrFsZh:L.hdrFsEn;
@@ -1019,6 +1059,7 @@ function render(force){
   if(!force&&sig===renderedSig)return;
   renderedSig=sig;
   if(src()==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&model[0]&&!TDX.stops[model[0].no])tdxFetchStops(model[0].no); // 預先抓首列停靠站給跑馬燈
+  if(L.led){DOM.print.innerHTML=ledPrint(cfg);LED.model=model;ledRows();return}
   const blkCol=model.some(m=>(TYPES[m.type]||TYPES.LOCAL).blk);
   DOM.scr.classList.toggle('lang-en',LANG==='en');
   DOM.hdr.innerHTML=hdrLabels(cfg,L,LANG);
@@ -1046,7 +1087,160 @@ function clockSVG(str,h,o={}){
   return`<svg width="${x.toFixed(1)}" height="${h}" viewBox="0 0 ${x.toFixed(1)} ${h}" aria-label="${str}"><path d="${d}" fill="none" stroke="currentColor" stroke-width="${sw.toFixed(1)}" stroke-linejoin="round" stroke-linecap="square"/><g fill="currentColor">${dots}</g></svg>`;
 }
 let clockStr='';
-function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=clockSVG(s,curL().clock.h,curL().clock.seg)}}
+function updateClock(){const s=hhmm(nowMs());if(s!==clockStr){clockStr=s;DOM.clock.innerHTML=DOM.led?ledClock(s):clockSVG(s,curL().clock.h,curL().clock.seg)}}
+
+/* ---------- 經典款式：白框三色 LED ----------
+   每條燈帶一個 canvas，照實際顯示的像素大小畫燈珠。畫面內容先排成 224 行，每行一個 16 位元數（第 n 位＝由上數第 n 列）
+   加一個顏色（1 綠、2 黃、3 紅），內容有變才重畫。點陣字在 led-font.js，切到經典款式才載入 */
+const LED={ready:false,font:null,busy:false,cache:new Map(),asked:new Set(),model:[],strips:[],k:0,tick:-1};
+const LED_C={g:1,y:2,r:3},ledBuf=(()=>{const c=new Uint16Array(224),k=new Uint8Array(224);return()=>[c.fill(0),k.fill(0)]})(); // 每格畫面重用同一組暫存，長時間掛著不會一直配置記憶體
+function ledLoad(){
+  if(LED.font||LED.busy)return;LED.busy=true;
+  if(!$('#lfont')){const l=document.createElement('link');l.id='lfont';l.rel='stylesheet';l.href='https://fonts.googleapis.com/css2?family=Arimo:wght@700&display=swap';document.head.appendChild(l)} // 印刷的英數字
+  const s=document.createElement('script'),done=()=>{LED.ready=true;ledRefresh()};
+  s.onload=()=>{const F=window.LED_FONT;LED.busy=false;if(F){LED.font=new Map();
+      for(const [w,cs,b64] of [[8,F.w8,F.d8],[16,F.w16,F.d16]]){const d=atob(b64),n=w*2;[...cs].forEach((c,i)=>LED.font.set(c,[w,d,i*n]))}}
+    done()};
+  s.onerror=()=>{LED.busy=false;s.remove();done()}; // 字庫載不到就用網頁字型縮成 16 點，下次重建看板時再試
+  s.src='led-font.js';document.head.appendChild(s);setTimeout(()=>{if(!LED.ready)done()},5000);
+}
+// 字庫或網頁字型載入後，字形和寬度可能不同，全部重排
+function ledRefresh(){LED.cache.clear();if(!DOM.led)return;tkMeasure();LED.tick=-1;render(true)}
+function ledCols(w,row){const o=new Uint16Array(w);for(let r=0;r<16;r++){const b=row(r);for(let c=0;c<w;c++)if(b>>(w-1-c)&1)o[c]|=1<<r}return o}
+function ledGlyph(ch){
+  let g=LED.cache.get(ch);if(g)return g;
+  const d=LED_DIGIT[ch],f=LED.font&&LED.font.get(ch);
+  if(ch===' ')g=new Uint16Array(8);
+  else if(ch==='\u3000')g=new Uint16Array(16);
+  else if(/[\p{M}\p{Cf}\p{Cc}]/u.test(ch))g=new Uint16Array(0);
+  else if(d)g=ledCols(8,r=>r<3||r>14?0:parseInt(d.substr((r-3)*2,2),16));
+  else if(f){const [w,s,o]=f,n=w/8;g=ledCols(w,r=>n===1?s.charCodeAt(o+r):s.charCodeAt(o+r*2)<<8|s.charCodeAt(o+r*2+1))}
+  else g=ledDraw(ch);
+  LED.cache.set(ch,g);return g;
+}
+// 字庫沒有的字（罕用字、表情符號）：用網頁字型縮成 16 點
+let ledCv=null;
+function ledDraw(ch){
+  const F='400 16px "Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif';
+  if(!ledCv){ledCv=document.createElement('canvas');ledCv.width=ledCv.height=16}
+  const x=ledCv.getContext('2d',{willReadFrequently:true});x.clearRect(0,0,16,16);x.font=F;x.fillStyle='#fff';
+  const w=x.measureText(ch).width<=9?8:16;x.fillText(ch,0,14,w);const d=x.getImageData(0,0,16,16).data;
+  if(document.fonts&&!LED.asked.has(ch)){LED.asked.add(ch);document.fonts.load(F,ch).then(a=>{if(a.length){clearTimeout(LED.wait);LED.wait=setTimeout(ledRefresh,150)}},()=>{})} // 很多字一起載入時合併成一次重排
+  return ledCols(w,r=>{let b=0;for(let c=0;c<w;c++)b=b<<1|(d[(r*16+c)*4+3]>130?1:0);return b});
+}
+function ledText(t){const g=[...t].map(ledGlyph),o=new Uint16Array(g.reduce((a,b)=>a+b.length,0));let x=0;for(const b of g){o.set(b,x);x+=b.length}return o}
+// 一欄放不下的字平均分成幾頁輪流顯示，不切掉（例如四個字的站名、自己填的備註）
+function ledPages(t,max){
+  const cut=lim=>{const o=[];let w=1e9;for(const c of t){const n=ledGlyph(c).length;if(w+n>lim){o.push('');w=0}o[o.length-1]+=c;w+=n}return o};
+  const n=cut(max).length;if(n<2)return[t];
+  for(let lim=16;lim<max;lim+=8){const p=cut(lim);if(p.length===n)return p}return cut(max);
+}
+const ledTai=s=>String(s).replace(/臺/g,'台'); // 照片寫「台東」
+function ledDest(m){return m.dest===RING?'環島':ledTai(m.dest)}
+// 備註欄輪流顯示的內容：[文字, 顏色, 靠右]。準點靠左、晚幾分靠右（照片）；停駛、未定、輪流顯示的間隔是推測
+function ledNotes(m){
+  if(m.st.k==='cancel')return[['停 駛','y']];if(m.st.k==='uncertain')return[['未 定','y']];
+  const o=[m.st.k==='delay'?[`晚${m.st.d}${m.st.d<100?'分':''}`,'y',true]:['準 點','y']];
+  const r=m.rmk&&typeof m.rmk==='object'?m.rmk.zh:m.rmk;
+  if(r&&r!=='-')for(const p of ledPages(r,LLED.col.rmk[1]))o.push([p,/線$/.test(r)?'g':'y']);
+  else if(m.rmk==null&&m.line)o.push([viaOf(m,'zh'),'g']); // 彰化站：綠字寫山線、海線
+  return o;
+}
+function ledBuild(cfg,bz,W,H){
+  const L=LLED,rt=cfg.boxPos==='right',sx=L.strip.x+(rt?L.right.strip:0),K=L.clock;
+  frame.innerHTML=`<div class="bezel led" style="width:${W}px;height:${H}px;${bz?'':'background:none;box-shadow:none'}"></div>
+    <div class="screen led" id="scr" style="--lp:${L.panel.bg};--lg:${K.color}66;left:${bz}px;top:${bz}px;width:${L.W}px;height:${L.H}px">
+    <svg id="lprint" width="${L.W}" height="${L.H}" viewBox="0 0 ${L.W} ${L.H}"></svg>
+    ${L.strip.y.map((y,i)=>`<canvas class="lstrip${i<2?' rowin':''}"${i<2?'':' id="track" aria-label="跑馬燈"'} role="img" style="left:${sx}px;top:${y}px;width:${L.strip.w}px;height:${L.strip.h}px"></canvas>`).join('')}
+    <div class="lclock" id="clock" style="left:${K.x+(rt?L.right.plat:0)}px;top:${K.y}px;width:${K.w}px;height:${K.h}px;background:${K.bg}"></div></div>`;
+  const scr=$('#scr');
+  DOM={scr,led:true,print:$('#lprint'),rows:$$('.rowin',scr),track:$('#track'),clock:$('#clock')};
+  LED.strips=[...DOM.rows,DOM.track].map(cv=>({cv,cx:cv.getContext('2d'),cols:new Uint16Array(224),clr:new Uint8Array(224)}));LED.k=0;LED.tick=-1;
+  applyStyleVars();renderedSig='';clockStr='';TK.cur=-1;TK.x=0;
+  ledLoad();fitStage();render(true);
+}
+// 印刷字：量出字的墨水範圍，再換算字級和位置，換了字型也會落在照片量到的地方
+function ledPrint(cfg){
+  // 中文字要先找中文字型：排在 Helvetica 後面的話，有些電腦會拿別的字型補其中幾個字，粗細不一
+  const L=LLED,EN='Arimo,Arial,"Helvetica Neue",Helvetica,sans-serif',ZH='"Noto Sans TC","Microsoft JhengHei","PingFang TC",sans-serif',fam=t=>/[^\x00-\x7f]/.test(t)?ZH:EN,x=ledPrint.x=ledPrint.x||document.createElement('canvas').getContext('2d');
+  const ink=(t,wt)=>{x.font=`${wt} 200px ${fam(t)}`;const m=x.measureText(t);return{a:m.actualBoundingBoxAscent/200,d:m.actualBoundingBoxDescent/200,l:-m.actualBoundingBoxLeft/200,r:m.actualBoundingBoxRight/200}};
+  const put=(t,cx,top,h,wt,{ref=t,w=0,max=0,fill=L.panel.ink}={})=>{ // ref：用哪個字量高度；w：指定寬度，不夠就拉開字距；max：最寬，超過就壓扁
+    const v=ink(ref,wt),i=ink(t,wt),fs=h/(v.a+v.d),nat=(i.r-i.l)*fs,ls=w>nat?(w-nat)/([...t].length-1):0,all=nat+ls*([...t].length-1),k=Math.min(1,(w||max||all)/all);
+    return`<text transform="translate(${(cx-all*k/2).toFixed(2)} ${(top+v.a*fs).toFixed(2)}) scale(${k.toFixed(4)} 1)" x="${(-i.l*fs).toFixed(2)}" font-size="${fs.toFixed(2)}" font-family='${fam(t)}' font-weight="${wt}" fill="${fill}"${ls?` style="letter-spacing:${ls.toFixed(3)}px"`:''}>${esc(t)}</text>`};
+  const rt=cfg.boxPos==='right',dp=rt?L.right.plat:0,ds=rt?L.right.strip:0,zhRef=L.hdr.map(h=>h[0]).join('');
+  const [nx,ny,nh]=L.platNo;let h=put(String(cfg.platform),nx+dp,ny,nh,700,{ref:'2A',max:318,fill:L.panel.inkNo});
+  for(const [t,cx,top,hh,wt] of L.plat)h+=put(t,cx+dp,top,hh,wt);
+  for(const [zh,en,cz,ce,w] of L.hdr)h+=put(zh,cz+ds,...L.hdrZh,500,{ref:zhRef})+put(en,ce+ds,...L.hdrEn,700,{ref:'T',w});
+  return h;
+}
+// 時鐘：斜體七段字，前導零不亮（9 點 33 分是「9 33」），沒有冒號
+const SEG7={'0':'abcdef','1':'bc','2':'abdeg','3':'abcdg','4':'bcfg','5':'acdfg','6':'acdefg','7':'abc','8':'abcdefg','9':'abcdfg'};
+function ledClock(str){
+  const K=LLED.clock,w=43,h=70,t=11.5,g=1.1,m=h/2,e=t/2; // 每段是兩端削尖的長條
+  const H=(y)=>`M${e+g} ${y}L${t+g} ${y-e}H${w-t-g}L${w-e-g} ${y}L${w-t-g} ${y+e}H${t+g}Z`,V=(x,y0,y1)=>`M${x} ${y0+g}L${x+e} ${y0+e+g}V${y1-e-g}L${x} ${y1-g}L${x-e} ${y1-e-g}V${y0+e+g}Z`;
+  const S7={a:H(e),d:H(h-e),g:H(m),f:V(e,e,m),b:V(w-e,e,m),e:V(e,m,h-e),c:V(w-e,m,h-e)},[hh,mm]=str.split(':');
+  const ds=[...String(+hh).padStart(2,' '),...mm];
+  return`<svg viewBox="0 0 ${K.w} ${K.h}" aria-label="${str}"><g fill="${K.color}" transform="translate(36.5 ${(K.h-h)/2}) skewX(-6)">${ds.map((d,i)=>d===' '?'':`<path transform="translate(${i*61+(i>1?8:0)} 0)" d="${[...SEG7[d]].map(s=>S7[s]).join('')}"/>`).join('')}</g></svg>`;
+}
+// 依實際顯示的像素大小準備 canvas、沒亮的燈珠底圖和光暈
+function ledFit(scale){
+  const k=Math.min(4,scale*(devicePixelRatio||1)),w=Math.max(224,Math.round(LLED.strip.w*k)),h=Math.max(16,Math.round(LLED.strip.h*k));
+  if(!DOM.led||LED.k===w)return;LED.k=w;
+  const p=w/224,mk=(a,b)=>{const c=document.createElement('canvas');c.width=a;c.height=b;return c},dot=(x,r)=>{x.beginPath();for(let c=0;c<224;c++)for(let i=0;i<16;i++){const X=(c+.5)*p,Y=(i+.5)*h/16;x.moveTo(X+r,Y);x.arc(X,Y,r,0,7)}x.fill()};
+  LED.off=mk(w,h);const o=LED.off.getContext('2d');o.fillStyle=LLED.led.base;o.fillRect(0,0,w,h);o.fillStyle=LLED.led.off;dot(o,p*.4);
+  LED.glow=['g','y','r'].map(c=>{const n=Math.ceil(p*4.4),s=mk(n,n),x=s.getContext('2d'),q=x.createRadialGradient(n/2,n/2,p*.3,n/2,n/2,n/2);
+    q.addColorStop(0,LLED.led[c]+'52');q.addColorStop(.35,LLED.led[c]+'1c');q.addColorStop(1,LLED.led[c]+'00');x.fillStyle=q;x.fillRect(0,0,n,n);return s});
+  for(const s of LED.strips){s.cv.width=w;s.cv.height=h;ledPaint(s,s.cols,s.clr,true)}
+}
+function ledPaint(s,cols,clr,force){
+  let same=!force;
+  for(let c=0;c<224;c++)if(s.cols[c]!==cols[c]||s.clr[c]!==clr[c]){s.cols[c]=cols[c];s.clr[c]=clr[c];same=false}
+  if(same||!LED.off)return;
+  const x=s.cx,w=s.cv.width,h=s.cv.height,p=w/224,q=h/16,r=p*.57,each=(k,f)=>{for(let c=0;c<224;c++){const b=s.clr[c]===k?s.cols[c]:0;if(b)for(let i=0;i<16;i++)if(b>>i&1)f((c+.5)*p,(i+.5)*q)}};
+  x.drawImage(LED.off,0,0);
+  for(let k=1;k<4;k++){const g=LED.glow[k-1],n=g.width/2;each(k,(X,Y)=>x.drawImage(g,X-n,Y-n))}
+  for(let k=1;k<4;k++){x.fillStyle=LLED.led['gyr'[k-1]];x.beginPath();each(k,(X,Y)=>{x.moveTo(X+r,Y);x.arc(X,Y,r,0,7)});x.fill()}
+}
+const LED_DOT=[28,62,127,127,127,62,28]; // 進站圓點：直徑 7 點
+function ledRows(){
+  const L=LLED,now=Date.now(),low=!LOCK.freeze&&Math.floor(now/500)%2===1,pg=LOCK.freeze?0:Math.floor(now/L.pageMs);
+  DOM.rows.forEach((cv,i)=>{
+    const [cols,clr]=ledBuf(),m=LED.model[i],put=(b,x,c)=>{for(let j=0;j<b.length&&x+j<224;j++){cols[x+j]=b[j];clr[x+j]=LED_C[c]}};
+    if(m&&LED.ready){
+      const turn=(t,[x,w],c)=>{const p=ledPages(t,w);put(ledText(p[pg%p.length]),x,c)};
+      if(m.ad)put(LED_DOT.map(b=>low?b<<9:b),0,'y'); // 上下兩點交替閃爍，每 0.5 秒換一次
+      turn(m.no,L.col.no,'g');turn(ledDest(m),L.col.dest,'y');turn(m.time,L.col.time,'g');
+      const N=ledNotes(m),[t,c,right]=N[pg%N.length],b=ledText(t);put(b,right?224-b.length:L.col.rmk[0],c);
+    }
+    const txt=m?[m.no,ledDest(m),m.time,...ledNotes(m).map(n=>n[0])].join(' ').trim():'';
+    if(cv.textContent!==txt){cv.textContent=txt;cv.setAttribute('aria-label',txt)}
+    ledPaint(LED.strips[i],cols,clr);
+  });
+}
+// 每一格畫面：圓點閃爍、輪流顯示的欄位、跑馬燈（一次移動整數點）
+function ledFrame(){
+  const t=Math.floor(Date.now()/500);if(t!==LED.tick){LED.tick=t;ledRows()}
+  const [cols,clr]=ledBuf();let x=Math.round(TK.x);
+  for(const it of TK.items){for(let j=Math.max(0,-x);j<it.w&&x+j<224;j++){cols[x+j]=it.b[j];clr[x+j]=it.c}x+=it.w+tkGap()}
+  ledPaint(LED.strips[2],cols,clr);
+}
+function ledItem(it){it.b=ledText(it.el.textContent);it.w=it.b.length;it.c=it.el.className==='tk-alert'?2:3;return it} // 平常紅字，通告黃字
+// 跑馬燈報兩班車的時間、終點站和誤點情形。照片看得到「…預定於 13:36 發車　本次列車…」「…由：山線　終點站：基隆　第 22…」「2524 車次準點 No. 2524 will…」，其餘字句是推測
+function ledInfo(i){
+  const m=boardModel(nowMs())[i];if(!m||!m.no)return[];
+  const to=m.dest===RING?'台北（環島）':ledTai(m.dest),en=m.destEn||stEn(m.dest),k=m.st.k,o=[];
+  if(k==='cancel')return[{t:`${m.no} 車次停駛 No. ${m.no} is canceled.`}];
+  if(k==='uncertain')return[{t:`${m.no} 車次開車時間未定 The departure time of No. ${m.no} is uncertain.`}];
+  if(m.term)o.push({t:`第 ${m.no} 次${m.time?`　預定於 ${m.time} 到站`:''}　本站為終點站`},{t:`Train No. ${m.no}${m.time?` arrives at ${m.time}`:''}. This is the terminal station.`});
+  else{
+    const via={'山':'the Mountain Line','海':'the Coast Line','成追':'the Chengzhui Line'}[m.line];
+    o.push({t:`第 ${m.no} 次${m.time?`　預定於 ${m.time} 發車`:''}${to?`　本次列車${via?`經由：${viaOf(m,'zh')}　`:''}終點站：${to}`:''}`},
+      {t:`Train No. ${m.no}${to?` to ${en}`:''}${via?` via ${via}`:''}${m.time?` departs at ${m.time}`:''}.`});
+  }
+  const v=m.term?'arrive':'depart';
+  o.push({t:k==='delay'?`${m.no} 車次晚 ${m.st.d} 分 No. ${m.no} will ${v} ${m.st.d} min late.`:`${m.no} 車次準點 No. ${m.no} will ${v} on time.`});
+  return o;
+}
 
 /* ---------- 跑馬燈 ----------
    作者實地觀察：跑馬燈一直往左捲、不會停。訊息一則接一則串在一起，中間空幾個字。
@@ -1058,9 +1252,10 @@ function enDate(ms){const p=tp(ms);
   return`${['January','February','March','April','May','June','July','August','September','October','November','December'][p.mo-1]} ${p.d}, ${p.y} (${['Sun.','Mon.','Tue.','Wed.','Thu.','Fri.','Sat.'][p.dow]})`}
 const MSG_CLS={w:'',y:'tk-alert',r:'tk-red'};
 function tickerPlan(){
-  const off=new Set(S.msgOff),ms=S.msgs.filter(m=>m.zh||m.en).concat(BUILTIN.filter(m=>!off.has(m.id))),plan=[],auto=src()!=='manual'||S.manAuto;
-  for(let i=0;i<Math.max(ms.length,1);i++){
-    if(auto)plan.push({k:'alert'},{k:'stops',l:'zh'},{k:'stops',l:'en'});
+  const off=new Set(S.msgOff),ms=S.msgs.filter(m=>m.zh||m.en).concat(BUILTIN.filter(m=>!off.has(m.id))),plan=[],auto=src()!=='manual'||S.manAuto,led=isLed();
+  for(let i=0;i<Math.max(ms.length,led?2:1);i++){
+    if(auto&&led)plan.push({k:'alert'},{k:'info',i:i%2},...(i%2?[]:[{k:'stops',l:'zh'},{k:'stops',l:'en'}])); // 經典款式：兩班車輪流報，第一班接著報停靠站
+    else if(auto)plan.push({k:'alert'},{k:'stops',l:'zh'},{k:'stops',l:'en'});
     const m=ms[i];if(!m)continue;
     if(m.zh)plan.push({k:'text',l:'zh',t:m.zh,c:m.c});
     if(m.en)plan.push({k:'text',l:'en',t:m.en,c:m.c});
@@ -1073,6 +1268,7 @@ function stopsMsgs(lang){
   if(src()==='tdx'&&TDX.tt&&TDX.at&&!TDX.busy&&tdxKeyMode()&&!TDX.stops[m.no])tdxFetchStops(m.no); // 抓到前先用內建時刻表的
   const zhL=m.after||[],enL=zhL.map(stEn);
   if(!zhL.length)return[];
+  if(isLed())return[{t:lang==='zh'?`第 ${m.no} 次　沿途停靠站：${ledTai(zhL.join('、'))}`:`Train No. ${m.no} stops: ${enL.join(', ')}`}];
   const T=TYPES[m.type]||TYPES.LOCAL;
   if(lang==='zh')return[{t:`${m.time} 開往${m.dest}　${m.no}次${TYPE_FULL[m.type]||T.zh}　沿途停靠站：${zhL.join('、')}`}];
   return[{t:`${m.time} ${T.en.join(' ')} No. ${m.no} to ${m.destEn||stEn(m.dest)}　Stops: ${enL.join(', ')}`}];
@@ -1101,8 +1297,9 @@ function alertMsgs(){
   return out;
 }
 function resolveMsg(it){
-  if(it.k==='alert')return alertMsgs();
+  if(it.k==='alert'){const a=alertMsgs();return isLed()&&src()!=='tdx'?a.map(m=>({t:ledTai(m.t),c:m.c})):a} // TDX 的公告照原文
   if(it.k==='stops')return stopsMsgs(it.l);
+  if(it.k==='info')return ledInfo(it.i);
   if(it.k==='raw')return[{t:it.t}];
   const now=nowMs();return[{t:it.t.replace(/\{date\}/g,it.l==='en'?enDate(now):rocDate(now)),c:MSG_CLS[it.c]||''}];
 }
@@ -1122,10 +1319,11 @@ function tkAppend(m){
   if(!m||!m.t)return false;
   const el=document.createElement('span');el.className=m.c||'';el.textContent=m.t;
   if(TK.items.length)el.style.marginLeft=tkGap()+'px';
-  DOM.track.appendChild(el);TK.items.push({el,w:el.offsetWidth});return true;
+  DOM.track.appendChild(el);TK.items.push(DOM.led?ledItem({el}):{el,w:el.offsetWidth});return true;
 }
 function tkClear(){DOM.track.textContent='';TK.items=[]}
-function tkMeasure(){for(const it of TK.items)it.w=it.el.offsetWidth;TK.items.forEach((it,i)=>it.el.style.marginLeft=i?tkGap()+'px':'0px')}
+function tkMeasure(){if(DOM.led){TK.items.forEach(ledItem);return}
+  for(const it of TK.items)it.w=it.el.offsetWidth;TK.items.forEach((it,i)=>it.el.style.marginLeft=i?tkGap()+'px':'0px')}
 // 插播／跳到下一則：清掉目前的內容，這則從左邊開頭直接出現，後面照常接下去
 function tickerShow(m){tkClear();tkAppend(m);TK.x=0;TK.cur=0}
 function tickerReset(){
@@ -1137,11 +1335,11 @@ function tickerReset(){
 }
 function tickerFrame(ts){
   const dt=TK.last?Math.min(.1,(ts-TK.last)/1000):0;TK.last=ts;
-  if(DOM.track){
+  if(DOM.track&&(!DOM.led||LED.ready)){
     const L=curL(),clipW=L.clip[1]-L.clip[0],frozen=LOCK.freeze&&(LOCK.tickx!=null||src()==='scenario');
     if(TK.cur<0)tickerReset();
     if(!frozen){
-      TK.x-=S.tickSpeed*dt;
+      TK.x-=S.tickSpeed*dt/(L.pitch||1); // 經典款式的位置以點為單位
       // 已經完全捲出左邊的訊息拿掉
       while(TK.items.length>1&&TK.x+TK.items[0].w+tkGap()<=0){
         const gone=TK.items.shift();gone.el.remove();TK.x+=gone.w+tkGap();TK.items[0].el.style.marginLeft='0px'}
@@ -1150,7 +1348,7 @@ function tickerFrame(ts){
       // 右邊快空出來了就接上下一則（前一則結尾後面留間距）
       for(let guard=0;guard<6&&(TK.items.length?TK.x+tkWidth()+tkGap():TK.x)<clipW+40;guard++)if(!tkAppend(takeMsg()))break;
     }
-    DOM.track.style.transform=`translate3d(${TK.x.toFixed(1)}px,0,0)`;
+    if(DOM.led)ledFrame();else DOM.track.style.transform=`translate3d(${TK.x.toFixed(1)}px,0,0)`;
   }
   requestAnimationFrame(tickerFrame);
 }
@@ -1162,6 +1360,7 @@ let pageStart=Date.now();
 const STOPS_WAIT_MAX=60e3;
 function stopsBusy(now){if(C().mode!=='multi')return false;for(const st of STOPS.values())if(now<st.t0+st.dur)return true;return false}
 function langAt(){
+  if(isLed())return'zh'; // 經典款式的班次固定中文，英文只出現在跑馬燈（推測）
   if(LOCK.lang==='zh'||LOCK.lang==='en')return LOCK.lang;
   if(LOCK.freeze&&src()==='scenario'&&SC().lang)return SC().lang; // 凍結截圖：停在照片當下那一頁
   const z=Math.max(0,+S.zhSec||0)*1000,e=Math.max(0,+S.enSec||0)*1000;
@@ -1173,7 +1372,7 @@ function langAt(){
 function alignCycle(){ // 情境模式：從照片拍到的那一頁開始輪播
   if(src()==='scenario'&&SC().lang){pageStart=Date.now();LANG=SC().lang}}
 function forceLang(l){ // L 鍵：立即切換，並讓新語言從頭計時
-  pageStart=Date.now();setLang(l)}
+  if(isLed())return;pageStart=Date.now();setLang(l)}
 function setLang(l){if(l!==LANG){LANG=l;render(true)}}  // 中英文頁直接切換，沒有過場
 
 /* =====================================================================
@@ -1408,7 +1607,7 @@ function dirLabels(){
     const top=Object.keys(c).sort((a,b)=>c[b]-c[a]).slice(0,2);return(w?['北上','南下']:['順行','逆行'])[d]+(top.length?'　往'+top.join('、'):'')});
 }
 function syncPanel(){
-  const man=S.ctl==='manual',s=src();
+  const man=S.ctl==='manual',s=src(),led=S.panel==='led',mode=led?'platform':S.mode;
   fillStations();
   const P=platOpts();
   fillSelect($('#selPlat'),P.map(p=>[p,p+' 月台']),S.platform);
@@ -1422,11 +1621,13 @@ function syncPanel(){
     :man?'手動：班次、狀態、進站圓點、跑馬燈都由你決定，在「班次」分頁排班，在「操作」分頁現場控制。'
     :S.src==='tdx'?'自動：看板依 TDX 即時資料自己跑，「操作」分頁的變更只影響這台裝置。'
     :'自動：看板依模擬器的班表自己跑，可以在「操作」分頁製造誤點、停駛等狀況。';
-  show('#rowPlat',S.mode==='platform'&&!man);
-  show('#rowManPlat',S.mode==='platform'&&man);
-  show('#rowBoxPos',S.mode==='platform');
-  show('#rowLobbyF',S.mode==='lobby'&&!man);
-  show('#rowLobbyP',S.mode==='lobby'&&!man&&S.lobbyFilter==='plat');
+  for(const q of ['#rowMode','#rowFont','#rowDotColor','#grpLang','#grpOpLang'])show(q,!led); // 經典款式只有一種樣子，也不換英文頁
+  for(const n of $$('.noteLed',panel))n.classList.toggle('hide',!led);
+  show('#rowPlat',mode==='platform'&&!man);
+  show('#rowManPlat',mode==='platform'&&man);
+  show('#rowBoxPos',mode==='platform');
+  show('#rowLobbyF',mode==='lobby'&&!man);
+  show('#rowLobbyP',mode==='lobby'&&!man&&S.lobbyFilter==='plat');
   show('#rowDotLead',!man||S.manClock);
   show('#grpAuto',!man);show('#grpMan',man);
   show('#grpSim',S.src==='sim');show('#grpTdx',S.src==='tdx');
@@ -1461,7 +1662,7 @@ panel.addEventListener('change',ev=>{
   if(['pDelay','pUncertain','pCancel','tour'].includes(k))for(const d in DAY_CACHE)delete DAY_CACHE[d];
   if(['ctl','src','clockMode','clockStart','clockSpeed'].includes(k))applyClock();
   if(k==='ctl'||k==='src'){clearOps();TK.cur=-1}
-  if(['ctl','station','mode','platform','manPlat','boxPos','src','bezel','lobbyFilter','lobbyPlat','manClock'].includes(k))buildBoard();
+  if(['ctl','station','panel','mode','platform','manPlat','boxPos','src','bezel','lobbyFilter','lobbyPlat','manClock'].includes(k))buildBoard();
   if(k==='font'){applyStyleVars();setTimeout(()=>render(true),60)}
   if(k==='manAuto')TK.queue=[];
   if(k==='tkGap'&&DOM.track)tkMeasure();
@@ -1561,14 +1762,14 @@ $('#btnManCopy').onclick=()=>{
       st:MAN_ST.includes(e.ls.k)?e.ls.k:'ok',d:e.ls.d||5,plat:e.plat||'',via:e.line||(e.branch==='沙崙'?'沙崙':''),
       stops:(e.after||[]).join('、'),
       rmk:o?R.zh:R||'',rmkEn:o?R.en:'',rmkBlank:R===''}),new Set())});
-  if(S.mode==='platform')S.manPlat=S.platform;
+  if(S.panel==='led'||S.mode==='platform')S.manPlat=S.platform;
   manChanged(true);syncPanel();
 };
 $('#selPreset').onchange=ev=>{
   const sc=SCEN[ev.target.value];ev.target.value='';if(!sc)return;
   if(S.man.length&&!confirm('載入照片場景會取代目前的手動班表，並改掉車站、版型和時鐘，確定？'))return;
   const old=clone(S);UNDO=()=>{S=old;saveLS();applyAll()};
-  S.man=scenToMan(sc);S.station=sc.station;S.mode=sc.mode;S.manPlat=sc.platform||S.manPlat;S.boxPos='left';S.manClock=false;
+  S.man=scenToMan(sc);S.station=sc.station;S.panel=sc.panel||'bar';S.mode=sc.mode;S.manPlat=sc.platform||S.manPlat;S.boxPos='left';S.manClock=false;
   S.clockMode='custom';S.clockStart=sc.time;S.clockSpeed=1;
   sanitizeS();saveLS();applyAll();
 };
@@ -1749,7 +1950,7 @@ function sanitizeS(){
   const pick=(k,ok)=>{if(!ok.includes(S[k]))S[k]=DEF[k]};
   for(const k in DEF)if(!(k in S))S[k]=clone(DEF[k]);
   S.station=normSt(S.station);if(!ST[S.station])S.station=DEF.station;
-  pick('ctl',['auto','manual']);pick('mode',['platform','lobby','multi']);pick('scenario',Object.keys(SCEN));
+  pick('ctl',['auto','manual']);pick('panel',['bar','led']);pick('mode',['platform','lobby','multi']);pick('scenario',Object.keys(SCEN));
   pick('src',URLP.has('scenario')?['scenario']:['sim','tdx']);
   pick('lobbyFilter',['all','N','S','plat']);pick('font',['web','sys']);
   pick('boxPos',['left','right']);pick('dotColor',['white','yellow','green','red']);pick('tdxAuth',['guest','key']);pick('tdxUnknownPlat',['show','hide']);pick('clockMode',['real','custom']);
